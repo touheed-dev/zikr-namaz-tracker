@@ -25,6 +25,14 @@
 
 ## What's new
 
+### v1.5.1 — 29 Nov 2026: Privacy and reliability fixes
+- Friend requests sent from the global leaderboard no longer keep the other person's email address.
+- Your theme shows straight away when the app opens (no flash of the default colours).
+- Asr times default to Hanafi. If you follow Shafi times, choose Shafi once on the Times page.
+- Countdowns, reminders and the Ramadan day follow your profile time zone.
+- Challenge points you earned stay yours, even when others leave a challenge or delete their account.
+- Blocking someone also removes them from your friends.
+
 ### v1.5.0 — 14 Nov 2026: What's new & announcement carousel
 - Dedicated What's New screen to browse release history and updates anytime.
 - Interactive announcement carousel highlighting new features on Today.
@@ -194,10 +202,10 @@ For complete implementation specifications, see [docs/ARCHITECTURE.md](docs/ARCH
 | Layer | Technology | Details |
 |---|---|---|
 | **Frontend** | React 18, Vite 5, React Router v6 | Plain CSS with custom properties; zero UI component libraries. |
-| **Backend** | Supabase, PostgreSQL 16 | Write logic isolated in `SECURITY DEFINER` RPCs; SELECT-only RLS. |
+| **Backend** | Supabase, PostgreSQL 17 | Write logic isolated in `SECURITY DEFINER` RPCs; SELECT-only RLS. |
 | **Auth** | Supabase Auth | Session handling via JWTs; automated profile creation triggers. |
 | **Hosting** | Vercel | Global edge CDN, SPA rewrites, strict security headers. |
-| **CI / CD** | GitHub Actions | Automated linting, test suites, and production build checks. |
+| **CI / CD** | GitHub Actions | Lint, unit tests and build; SQL tests on plain PostgreSQL 17; end-to-end tests against a local Supabase stack. |
 | **Testing** | Node test runner, PL/pgSQL, Playwright | Native Node 22 test runner, database transaction tests, e2e suite. |
 
 ---
@@ -274,7 +282,7 @@ Follow these steps to host your own instance on Supabase and Vercel.
 
 ```text
 zikr-namaz-tracker/
-├── .github/workflows/ci.yml     # Automated lint, test, and build workflows
+├── .github/workflows/ci.yml     # Lint, unit, SQL and end-to-end test workflows
 ├── docs/                        # Architecture documentation and screenshots
 │   ├── ARCHITECTURE.md          # Technical specifications and verification log
 │   └── screenshots/             # Interface preview assets
@@ -288,8 +296,11 @@ zikr-namaz-tracker/
     │   ├── api/                 # Strongly-typed Supabase RPC abstractions
     │   ├── components/          # Reusable UI primitives and layout views
     │   ├── context/             # Authentication and display mode providers
+    │   ├── data/                # releases.js: versions, What's New, announcements
+    │   ├── hooks/               # Data and timing hooks (logs, prayer times, now)
     │   ├── pages/               # Primary application route components
     │   └── utils/               # Dates, prayer calculations, and hadith data
+    ├── e2e/                     # Playwright end-to-end tests
     ├── vercel.json              # Routing rules, CSP, and caching policies
     └── package.json
 ```
@@ -298,15 +309,15 @@ zikr-namaz-tracker/
 
 ## Tests
 
-Every commit triggers automated validation across frontend and backend layers:
+CI runs on every pull request and on every push to `main`:
 
 | Test Layer | Command | Requirements |
 |---|---|---|
-| **JavaScript Unit Tests** | `cd web && npm test` | Node 22+ (checks date maths, DST transitions, hadith checksums) |
+| **JavaScript Unit Tests** | `cd web && npm test` | Node 22+ (106 tests: dates and time zones, prayer times, announcements, CSP, contrast, hadith checksums) |
 | **Code Style & Linting** | `cd web && npm run lint` | ESLint (enforces `--max-warnings 0`) |
 | **Production Build** | `cd web && npm run build` | Vite asset bundling |
-| **SQL Integration Tests** | `./supabase/tests/run.sh` | Running local Supabase instance or PostgreSQL 15+ |
-| **End-to-End Suite** | `cd web && npm run e2e` | Playwright test runner against local or remote Supabase |
+| **SQL Integration Tests** | `./supabase/tests/run.sh --fresh` | `psql` + PostgreSQL 17 (or `./supabase/tests/run.sh` against `npx supabase start`) |
+| **End-to-End Suite** | `cd web && npm run e2e` | Playwright against a local Supabase stack; see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#running-the-end-to-end-tests-locally-powershell) for the anon key setup |
 
 ---
 
@@ -337,6 +348,8 @@ Contributions are welcome! Please ensure all tests, lint checks, and production 
 cd web && npm test
 cd web && npm run lint
 cd web && npm run build
+./supabase/tests/run.sh --fresh   # SQL tests (CI runs these too)
+cd web && npm run e2e             # end-to-end (needs npx supabase start)
 ```
 
 > [!NOTE]

@@ -25,8 +25,11 @@ All state mutations in the application go through `SECURITY DEFINER` functions i
 | No account enumeration | `send_friend_request` | Returns identical generic responses regardless of whether the invited email exists in the database. |
 | Opt-in global leaderboard | `set_username`, `update_settings`, `get_global_leaderboard`, `app_private.is_user_active` | Users must set a public username (`^[a-z][a-z0-9_]{2,19}$`) and toggle `showOnGlobal = true`. Inactive users (>7 days without a prayer log in their timezone) are omitted. |
 | Global leaderboard privacy | `get_global_leaderboard` | Returns only username, points, streak, and relationship status (`isMe`, `isFriend`, `requested`). Real names, emails, heatmaps, and logs are never exposed. |
-| Tap-to-add friend requests | `send_friend_request_to_user`, `list_friend_requests` | Global friend requests store `via = 'global'`. Recipient emails are resolved server-side and never returned to the client. |
-| User blocking | `block_user`, `unblock_user`, `list_blocked`, `friend_blocks` | Blocking wipes pending requests between both parties. Outgoing requests from blocked users return generic success responses invisibly without creating a row. |
+| Tap-to-add friend requests | `send_friend_request_to_user`, `list_friend_requests` | Global friend requests store `via = 'global'` and the target's **user id** (`target_user_id`); the target's email is never read, stored or returned (v1.5.1). Typed-email and global requests are never matched against each other, so no response reveals which username owns an email. |
+| No email through REST | column grants on `friend_requests` | `authenticated` may only select `id, requester, via, created_at`. `email` and `target_user_id` are readable only inside the RPCs (v1.5.1). |
+| User blocking | `block_user`, `unblock_user`, `list_blocked`, `friend_blocks` | Blocking ends an existing friendship and wipes pending requests between both parties. An unknown user id gets the same `{ ok: true }` as a real block (no existence signal). Outgoing requests from blocked users return generic success responses invisibly without creating a row. |
+| Rewards survive others | `challenge_rewards`, `app_private.hand_over_challenges` | A reward row belongs only to the member who earned it (no cascade from the challenge). When an owner leaves or deletes their account, ownership passes to the earliest-added accepted member; a challenge nobody else joined is deleted (v1.5.1). |
+| Stored settings = explicit choices | `update_settings`, `app_private.setting_bool`, `app_private.user_json` | Since v1.5.1 `profiles.settings` stores only what the user chose (`'{}'` for new profiles). Every reader applies `default_settings()`. |
 | Quran listening privacy | `set_listen_position`, `add_listen_seconds`, `get_listen_summary` | Strictly private. Listening NEVER awards leaderboard points and never marks Quran pages as read automatically. Seconds addition capped at 300 per call and 86,400 daily. |
 
 ### Private schema (`app_private`)
@@ -39,9 +42,9 @@ Internal helper functions that operate on arbitrary user IDs (such as `points_be
 
 The following design decisions extend the base data model to ensure auditability and security:
 
-- **`friend_requests(requester, email, via)`**: Pending requests are keyed by email address and invite type (`'email'` or `'global'`). Storing invitations to unregistered emails identically to registered accounts prevents timing and enumeration attacks. Accepted connections migrate to `friendships(requester, addressee)`, which holds canonical, unordered friendship pairs.
+- **`friend_requests(requester, email, target_user_id, via)`**: Requests the sender typed (`via = 'email'`) are keyed by that email, so invitations to unregistered emails look identical to registered accounts (no enumeration). Requests from the global leaderboard (`via = 'global'`) are keyed by `target_user_id` with `email = null` (check constraint `friend_requests_target_shape`). Accepted connections migrate to `friendships(requester, addressee)`, which holds canonical, unordered friendship pairs.
 - **`challenges.template` and `challenges.weekdays`**: Group challenges can only be instantiated from validated templates. The server enforces target criteria, duration, and reward points. `weekdays` enables specialized recurrence (e.g. Friday Jumuah, weekend consistency).
-- **`challenge_rewards(challenge_id, user_id, points, granted_on)`**: Records reward points earned by individual participants upon challenge completion, ensuring rewards register in the appropriate leaderboard scoring window.
+- **`challenge_rewards(challenge_id, user_id, points, granted_on, title)`**: Records reward points earned by individual participants upon challenge completion, ensuring rewards register in the appropriate leaderboard scoring window. Since v1.5.1 `challenge_id` is no longer a foreign key: deleting or handing over a challenge never removes points someone already earned, and `title` keeps the name for the data export.
 - **`badge_defs.target` / `sort`**: Defines milestone tiers and server-side evaluation formulas ("12 / 40 days") populated directly via migrations.
 - **`app_private.now()`**: Wraps the PostgreSQL `now()` timestamp. Production instances execute against the real system clock, while SQL test transactions replace this function temporarily to test edge cases across midnight and calendar year boundaries.
 - **Global leaderboard (`20261113000001_global_leaderboard.sql`)**:
@@ -55,6 +58,8 @@ The following design decisions extend the base data model to ensure auditability
   - `add_listen_seconds(p_seconds)`: Validates `p_seconds` between 1 and 300, checks against daily cap (86,400s), and aggregates into `quran_listen_logs` for user's local `today`.
   - `get_listen_summary()`: Returns today's seconds, 7-day week seconds, all-time total seconds, current position bookmark, and completed khatam surah count.
   - `export_my_data`: Updated to include `listenProgress` and `listenLogs` in full data export payload.
+- **Prayer location (`20261115000001_prayer_location.sql`)**: `lat`/`lng` (rounded to 2 decimals), `locationLabel`, `method`, `madhab`, `highLat`, `ishaEnd` settings validated by `update_settings`.
+- **v1.5.1 fixes (`20261129000001` – `20261129000003`)**: friend-request privacy (`target_user_id`, column grants, data fix), reward decoupling + owner hand-over, `create_challenge` on `app_private.now()`, `block_user` hardening, `madhab = 'hanafi'` backfill for profiles without an explicit choice, settings stored without defaults. The data fixes are small `app_private` functions (`backfill_global_request_targets`, `backfill_default_madhab`) so the SQL tests run exactly the same logic.
 
 ---
 
@@ -64,9 +69,11 @@ The following design decisions extend the base data model to ensure auditability
 - **API Architecture**: Client functions in `src/api/*` return raw data or throw structured error objects. Expired sessions or 401 responses trigger state cleanup and redirect to `/login` with return-path preservation.
 - **Optimistic UI Updates**: State changes for prayers, zikr, nafl, Quran, settings, and friend requests update optimistically with rollback and error toast notifications on network failure. In-flight requests lock repetitive button triggers.
 - **Quran Audio Player**: Audio is streamed on demand from mp3quran.net public API v3 (Hafs 'an 'Asim Murattal reciters). Reciters metadata is cached in `localStorage` for 7 days. Audio element persists globally across route navigation. Background playback and lock screen controls are managed via the Media Session API. Playback position is bookmarked every 15s in Khatam mode, and listening seconds are accumulated and flushed every 60s when visible or playing via Media Session.
-- **Prayer Times & Hijri Dates**: Daily prayer times are fetched from the Aladhan API in the client and cached per day in `localStorage`. Hijri dates are derived from the browser's `Intl` API using the Umm al-Qura calendar with manual offset calibration (`zn_hijri_offset`).
+- **Prayer Times & Hijri Dates**: Prayer times are calculated on the device with the `adhan` library (`src/utils/prayerTimes.js`, works offline) from the profile location and calculation settings via `getPrayerConfig`. Times are formatted as `HH:MM` in the **profile timezone**; countdowns (`minutesUntil(hhmm, now, timeZone)`), the Ramadan day number (`ModeContext` uses `useToday()`) and the per-day cache key all use that same timezone. The default Asr madhab is Hanafi; a legacy `asr: 'standard'` value is not treated as a Shafi choice (it was stamped as a default by older versions). City search uses Open-Meteo geocoding. Hijri dates are derived from the browser's `Intl` API using the Umm al-Qura calendar with manual offset calibration (`zn_hijri_offset`).
 - **Hadith Integrity**: `src/assets/hadith.js` stores exactly 10 authentic hadith narrations. A unit test verifies SHA-256 fingerprints of every Arabic text, English translation, and source citation. Hadith selection rotates deterministically per calendar day.
-- **Service Worker (`public/sw.js`)**: Supabase and third-party API requests use a network-only strategy. Document navigations follow network-first with an offline fallback page. Version-stamped asset bundles are cached cache-first.
+- **Service Worker (`public/sw.js`)**: Supabase and third-party API requests use a network-only strategy. Document navigations follow network-first with an offline fallback page. Version-stamped asset bundles are cached cache-first. `/theme-init.js` is precached and served network-first with the cached copy offline.
+- **Content Security Policy (`web/vercel.json`)**: `script-src 'self'` with no inline scripts. The palette is applied before first paint by `public/theme-init.js` (a same-origin file, excluded from the SPA rewrite) instead of an inline script. `src/utils/csp.test.js` fails the build if an inline script appears in `index.html`, if `unsafe-inline`/`unsafe-eval` is added to `script-src`, or if any external origin used in `src/` is missing from the CSP.
+- **Releases & announcements (`src/data/releases.js`)**: single source for the version shown in More, the What's New page and the announcement carousel. A card is visible for 14 days after its release date, can be dismissed, and `hideIf: '<booleanSetting>'` hides it once the user has turned that setting on.
 - **Reminders**: Azan alerts, Jamaat nudges, and Azkar reminders operate as unobtrusive in-app banners while the web application is active.
 
 ---
@@ -84,16 +91,29 @@ The following design decisions extend the base data model to ensure auditability
 
 ---
 
-## 5. Handover verification matrix
+## 5. Verification
 
-| Scope | Verification Status | Methodology |
+| Scope | Where | How |
 |---|---|---|
-| Migration Execution | Verified | Executed on PostgreSQL 16 fresh database instance via `run.sh --fresh`. |
-| SQL Test Suite | Verified (200+ assertions) | Comprehensive coverage of anti-cheat rules, midnight shifts, year rollover, privacy boundaries, settings whitelists, challenges, badges, data export, and cascade deletions. |
-| JavaScript Unit Tests | Verified (16 tests) | Tested with `node --test` across varying timezone environments (`TZ` values). |
-| Screen Renders | Verified | Bundled via esbuild and verified in headless Chromium across all 12 core views and Ramadan mode. |
-| End-to-End Suite | Verified (11 steps) | Executed with Playwright test harness against live backend RPC mocks. |
-| Production Build & Lint | Verified | ESLint execution (`--max-warnings 0`) and Vite production bundle generation. |
-| Hosted Supabase Services | Verified | Verified with Supabase Auth trigger simulation and remote schema deployment. |
-| Aladhan API Integration | Verified | Verified parsing and fallback caching against API mock fixtures. |
+| Migrations | CI `sql` job | Applied to a fresh **PostgreSQL 17** database by `supabase/tests/run.sh --fresh` (with the auth shim in `supabase/tests/shim/`), and again against the `supabase start` stack in the `e2e` job. |
+| SQL tests | `supabase/tests/NN_*.test.sql` (9 files) | Anti-cheat rules, midnight shifts, privacy boundaries (including direct table selects), settings whitelists and defaults, challenges and rewards, badges, export, delete-account cascade, global leaderboard, friend-request privacy, Quran listening, prayer location. Each file is one rolled-back transaction. |
+| Unit tests | `web/src/**/*.test.js` (106 tests) | `node --test` (Node 22+): dates/timezones, prayer times, announcements, CSP/headers, palettes and contrast, Quran audio helpers, hadith integrity, challenges. |
+| End-to-end | `web/e2e/app.spec.js` (11 steps) | Playwright against a real local Supabase stack (`supabase start`); fails on any uncaught page error. |
+| Lint & build | CI `web` job | `eslint --max-warnings 0`, Vite production build. |
+
+### Running the end-to-end tests locally (PowerShell)
+
+The e2e tests talk to the local Supabase stack directly, so they need its URL and anon key. Both are local development values printed by the CLI; nothing has to be copied anywhere by hand.
+
+```powershell
+npx supabase start            # needs Docker Desktop running
+npx supabase status -o env | ForEach-Object {
+  if ($_ -match '^API_URL="?([^"]+)"?$')  { $env:E2E_SUPABASE_URL = $Matches[1]; $env:VITE_SUPABASE_URL = $Matches[1] }
+  if ($_ -match '^ANON_KEY="?([^"]+)"?$') { $env:E2E_SUPABASE_ANON_KEY = $Matches[1]; $env:VITE_SUPABASE_ANON_KEY = $Matches[1] }
+}
+cd web
+npm run e2e
+```
+
+`npm run e2e` starts the dev server itself (`playwright.config.js`) and runs in the `Asia/Kolkata` timezone. Without `E2E_SUPABASE_ANON_KEY` the direct REST checks in the suite would be sent with an empty key and fail.
 

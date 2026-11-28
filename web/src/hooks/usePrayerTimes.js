@@ -29,32 +29,15 @@ export function usePrayerTimes(dateISO) {
 
   useEffect(() => {
     if (!dateISO) return undefined;
-    const ctrl = new AbortController();
+    let cancelled = false;
 
-    getPrayerTimes(
-      {
-        dateISO,
-        ...config,
-        city: user?.settings?.city,
-        country: user?.settings?.country,
-        timeZone: user?.timezone,
-      },
-      { signal: ctrl.signal },
-    )
-      .then((times) => setState({ times, error: null, loading: false }))
-      .catch((error) => {
-        if (error.name === 'AbortError') return;
-        setState({ times: null, error, loading: false });
-      });
+    getPrayerTimes({ dateISO, ...config, timeZone: user?.timezone })
+      .then((times) => { if (!cancelled) setState({ times, error: null, loading: false }); })
+      .catch((error) => { if (!cancelled) setState({ times: null, error, loading: false }); });
 
-    return () => ctrl.abort();
-  }, [
-    dateISO,
-    config,
-    user?.settings?.city,
-    user?.settings?.country,
-    user?.timezone,
-  ]);
+    return () => { cancelled = true; };
+  }, [dateISO, config, user?.timezone]);
 
-  return state;
+  // HH:MM strings in `times` are wall-clock times in this timezone
+  return { ...state, timeZone: user?.timezone };
 }

@@ -7,9 +7,11 @@ import {
   getActiveNavDots,
   getDismissedAnnouncementIds,
   hasUnseenReleases,
+  RELEASES,
 } from '../utils/announcements.js';
 
-const APP_VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.5.0';
+// Fallback (non-Vite runs) follows releases.js instead of a hard-coded number.
+const APP_VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : RELEASES[0].version;
 
 const MORE_LINKS = [
   {

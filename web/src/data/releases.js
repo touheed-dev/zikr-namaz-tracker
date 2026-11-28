@@ -14,10 +14,24 @@
  *     - cta: { label: string, to: string }
  *     - icon: Icon name from Icon.jsx (e.g. 'clock', 'headphones', 'sparkle')
  *     - navDot?: Route string where a gold dot badge should appear (e.g. '/times', '/friends')
- *     - hideIf?: User settings key; hides card if user.settings[hideIf] === false (opted out)
+ *     - hideIf?: Boolean user settings key; hides the card once user.settings[hideIf] === true
+ *       (e.g. 'showOnGlobal' hides "join the global leaderboard" for people who already joined)
  */
 
 export const RELEASES = [
+  {
+    version: '1.5.1',
+    date: '2026-11-29',
+    title: 'Privacy and reliability fixes',
+    highlights: [
+      "Friend requests sent from the global leaderboard no longer keep the other person's email address",
+      'Your theme shows straight away when the app opens',
+      'Asr times default to Hanafi. If you follow Shafi times, choose Shafi once on the Times page',
+      'Countdowns, reminders and the Ramadan day follow your profile time zone',
+      'Challenge points you earned stay yours, even if others leave or delete their account',
+      'Blocking someone also removes them from your friends',
+    ],
+  },
   {
     version: '1.5.0',
     date: '2026-11-14',

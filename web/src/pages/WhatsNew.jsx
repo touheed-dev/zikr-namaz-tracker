@@ -26,7 +26,7 @@ export default function WhatsNew() {
     <>
       <PageHead
         title="What's new"
-        sub="Recent updates and improvements to Zikr &amp; Namaz"
+        sub="Recent updates and improvements to Zikr & Namaz"
       />
 
       <div className="stack" style={{ gap: 12 }}>

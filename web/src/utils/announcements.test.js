@@ -160,29 +160,29 @@ test('visibility rules: hideIf setting', () => {
     },
   };
 
-  // When showOnGlobal is false (opted out), it is hidden
-  assert.equal(
-    isAnnouncementVisible(ann, {
-      today: '2026-11-14',
-      user: { settings: { showOnGlobal: false } },
-      dismissedIds: [],
-    }),
-    false,
-    'hidden when user.settings.showOnGlobal is false (opted out)',
-  );
-
-  // When showOnGlobal is true, it is visible
+  // Already joined (showOnGlobal true): the "join" card is pointless -> hidden
   assert.equal(
     isAnnouncementVisible(ann, {
       today: '2026-11-14',
       user: { settings: { showOnGlobal: true } },
       dismissedIds: [],
     }),
-    true,
-    'visible when user.settings.showOnGlobal is true',
+    false,
+    'hidden when the user already joined (showOnGlobal true)',
   );
 
-  // When settings has no showOnGlobal, it is visible
+  // Not joined yet (showOnGlobal false): this is who the card is for -> visible
+  assert.equal(
+    isAnnouncementVisible(ann, {
+      today: '2026-11-14',
+      user: { settings: { showOnGlobal: false } },
+      dismissedIds: [],
+    }),
+    true,
+    'visible when the user has not joined yet',
+  );
+
+  // Setting missing (e.g. signed out, defaults not merged): visible
   assert.equal(
     isAnnouncementVisible(ann, {
       today: '2026-11-14',
@@ -190,8 +190,11 @@ test('visibility rules: hideIf setting', () => {
       dismissedIds: [],
     }),
     true,
-    'visible when user.settings.showOnGlobal is not false',
+    'visible when the setting is missing',
   );
+
+  // No user at all: visible
+  assert.equal(isAnnouncementVisible(ann, { today: '2026-11-14', dismissedIds: [] }), true, 'visible without a user');
 });
 
 test('legacy key migration: zn_announce_global = 1', () => {
@@ -230,10 +233,10 @@ test('nav dots calculation', () => {
     },
   ];
 
-  // All active
+  // All active (user has not joined the global leaderboard yet)
   const activeList = getActiveAnnouncements({
     today: '2026-11-14',
-    user: { settings: { showOnGlobal: true } },
+    user: { settings: { showOnGlobal: false } },
     dismissedIds: [],
     releases: mockReleases,
   });
@@ -241,7 +244,7 @@ test('nav dots calculation', () => {
 
   const dots1 = getActiveNavDots({
     today: '2026-11-14',
-    user: { settings: { showOnGlobal: true } },
+    user: { settings: { showOnGlobal: false } },
     dismissedIds: [],
     releases: mockReleases,
   });
@@ -252,21 +255,21 @@ test('nav dots calculation', () => {
   // Dismiss times
   const dots2 = getActiveNavDots({
     today: '2026-11-14',
-    user: { settings: { showOnGlobal: true } },
+    user: { settings: { showOnGlobal: false } },
     dismissedIds: ['times'],
     releases: mockReleases,
   });
   assert.ok(!dots2.has('/times'), 'times dismissed, no /times dot');
   assert.ok(dots2.has('/quran'), 'still has /quran dot');
 
-  // User opted out of global (showOnGlobal: false)
+  // User already joined global (showOnGlobal: true) -> no "join" dot
   const dots3 = getActiveNavDots({
     today: '2026-11-14',
-    user: { settings: { showOnGlobal: false } },
+    user: { settings: { showOnGlobal: true } },
     dismissedIds: [],
     releases: mockReleases,
   });
-  assert.ok(!dots3.has('/friends'), 'showOnGlobal is false, no /friends dot');
+  assert.ok(!dots3.has('/friends'), 'already joined, no /friends dot');
 });
 
 test('lastSeenVersion and unseen releases logic', () => {

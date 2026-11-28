@@ -144,13 +144,21 @@ test('getPrayerConfig resolves precedence and maps legacy values', () => {
   assert.equal(empty.lat, 19.08);
   assert.equal(empty.lng, 72.88);
 
-  // Legacy asr: 'standard' maps to 'shafi'
+  // Legacy asr: 'standard' was stamped as a default on every save, so it is
+  // not trusted as a choice: no madhab -> Hanafi (v1.5.1)
   const legacyStandard = getPrayerConfig({ asr: 'standard' }, {});
-  assert.equal(legacyStandard.madhab, 'shafi');
+  assert.equal(legacyStandard.madhab, 'hanafi');
 
-  // Legacy asr: 0 maps to 'shafi'
+  // Legacy asr: 0 is not trusted either -> Hanafi
   const legacyZero = getPrayerConfig({ asr: 0 }, {});
-  assert.equal(legacyZero.madhab, 'shafi');
+  assert.equal(legacyZero.madhab, 'hanafi');
+
+  // An explicit madhab choice of Shafi is always honoured
+  assert.equal(getPrayerConfig({ madhab: 'shafi', asr: 'standard' }, {}).madhab, 'shafi');
+  // Server-shaped settings (defaults merged: asr 'standard' + madhab 'hanafi') -> Hanafi
+  assert.equal(getPrayerConfig({ asr: 'standard', madhab: 'hanafi' }, {}).madhab, 'hanafi');
+  // A legacy cached asr 'standard' does not flip to Shafi either
+  assert.equal(getPrayerConfig({}, { asr: 'standard' }).madhab, 'hanafi');
 
   // Legacy asr: 1 maps to 'hanafi'
   const legacyOne = getPrayerConfig({ asr: 1 }, {});
@@ -361,6 +369,18 @@ test('formatters handle Date, ISO string, HH:MM, undefined, and invalid input de
   assert.equal(minutesUntil(null, now), null);
   assert.equal(minutesUntil('--:--', now), null);
   assert.equal(minutesUntil('invalid', now), null);
+
+  // minutesUntil with a profile timezone: HH:MM is read on THAT wall clock,
+  // whatever the device timezone is. 06:30 UTC = 12:00 in Asia/Kolkata.
+  const instant = new Date(Date.UTC(2026, 10, 14, 6, 30, 0));
+  assert.equal(minutesUntil('12:30', instant, 'Asia/Kolkata'), 30);
+  assert.equal(minutesUntil('11:00', instant, 'Asia/Kolkata'), -60);
+  // the same instant is 06:30 in London
+  assert.equal(minutesUntil('07:00', instant, 'Europe/London'), 30);
+  // seconds are respected: 12:00:30 -> 12:30 is 29.5 -> rounds to 30
+  assert.equal(minutesUntil('12:30', new Date(Date.UTC(2026, 10, 14, 6, 30, 30)), 'Asia/Kolkata'), 30);
+  // unknown timezone falls back to the device clock instead of throwing
+  assert.equal(typeof minutesUntil('12:30', instant, 'Not/AZone'), 'number');
 
   // formatCountdown
   assert.equal(formatCountdown(null), '');

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth, useToday } from '../context/AuthContext.jsx';
 import { useMode } from '../context/ModeContext.jsx';
@@ -10,7 +10,7 @@ import { profile, friends as friendsApi } from '../api/index.js';
 import { Card, Switch, Icon, Dialog } from '../components/ui/index.jsx';
 import { UsernameDialog } from '../components/ui/UsernameDialog.jsx';
 import { PageHead } from '../components/layout/AppShell.jsx';
-import { METHODS } from '../utils/prayerTimes.js';
+import { CALCULATION_METHODS, MADHABS, getPrayerConfig } from '../utils/prayerTimes.js';
 import { formatHijri } from '../utils/hijri.js';
 import { addDays, weekdayShort, todayISO } from '../utils/dates.js';
 import { PRAYER_LABELS } from '../utils/points.js';
@@ -119,44 +119,31 @@ function ThemeCard() {
 function LocationCard() {
   const { user } = useAuth();
   const { save, busy } = useSetting();
-  const s = user.settings;
-  const [city, setCity] = useState(s.city);
-  const [country, setCountry] = useState(s.country);
-  useEffect(() => { setCity(s.city); setCountry(s.country); }, [s.city, s.country]);
-  const dirty = city.trim() !== s.city || country.trim() !== s.country;
-
-  const submit = (e) => {
-    e.preventDefault();
-    if (!city.trim() || !country.trim()) return;
-    save({ city: city.trim(), country: country.trim() });
-  };
+  // Same effective config the Times page and the timetable use.
+  const config = getPrayerConfig(user.settings);
 
   return (
-    <Card title="Prayer times">
-      <form className="stack" onSubmit={submit}>
-        <div className="grid-2">
-          <div className="field">
-            <label className="field__label" htmlFor="city">City</label>
-            <input id="city" className="input" value={city} onChange={(e) => setCity(e.target.value)} maxLength={80} autoComplete="address-level2" />
-          </div>
-          <div className="field">
-            <label className="field__label" htmlFor="country">Country</label>
-            <input id="country" className="input" value={country} onChange={(e) => setCountry(e.target.value)} maxLength={80} autoComplete="country-name" />
-          </div>
-        </div>
-        {dirty && <button type="submit" className="btn btn--primary" disabled={busy.has('city') || !city.trim() || !country.trim()}>Save location</button>}
-      </form>
+    <Card title="Prayer times" aside={config.locationLabel}>
       <div className="field">
         <label className="field__label" htmlFor="method">Calculation method</label>
-        <select id="method" className="select" value={s.method || 'karachi'} disabled={busy.has('method')} onChange={(e) => save({ method: e.target.value })}>
-          {METHODS.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
+        <select id="method" className="select" value={config.method} disabled={busy.has('method')} onChange={(e) => save({ method: e.target.value })}>
+          {CALCULATION_METHODS.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
         </select>
       </div>
       <div>
         <div className="field__label" id="asr-label">Asr</div>
         <div className="row" role="group" aria-labelledby="asr-label">
-          {[['hanafi', 'Hanafi (Later Asr)'], ['standard', 'Shafi / Standard']].map(([v, l]) => (
-            <button key={v} type="button" className="chip chip--btn" aria-pressed={(s.madhab === 'hanafi' || s.asr === 'hanafi' || (!s.madhab && !s.asr)) ? v === 'hanafi' : v === 'standard'} disabled={busy.has('asr') || busy.has('madhab')} onClick={() => save({ asr: v, madhab: v === 'hanafi' ? 'hanafi' : 'shafi' })}>{l}</button>
+          {MADHABS.map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              className="chip chip--btn"
+              aria-pressed={config.madhab === m.id}
+              disabled={busy.has('asr') || busy.has('madhab')}
+              onClick={() => save({ madhab: m.id, asr: m.id === 'hanafi' ? 'hanafi' : 'standard' })}
+            >
+              {m.label}
+            </button>
           ))}
         </div>
       </div>

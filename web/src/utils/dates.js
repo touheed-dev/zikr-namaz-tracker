@@ -41,6 +41,23 @@ export function todayInTimeZone(timeZone, now = new Date()) {
   }
 }
 
+/**
+ * Minutes since midnight (with fractional seconds) of `now` on the wall clock
+ * of a named IANA timezone. Returns null for an unknown timezone.
+ */
+export function minutesOfDayInTimeZone(now, timeZone) {
+  if (!(now instanceof Date) || isNaN(now.getTime())) return null;
+  try {
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      timeZone, hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+    }).formatToParts(now);
+    const get = (t) => Number(parts.find((p) => p.type === t).value);
+    return get('hour') * 60 + get('minute') + get('second') / 60;
+  } catch {
+    return null;
+  }
+}
+
 export function addDays(iso, n) {
   const d = parseISO(iso);
   d.setDate(d.getDate() + n);

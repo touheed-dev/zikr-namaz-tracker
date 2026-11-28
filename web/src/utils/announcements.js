@@ -70,7 +70,9 @@ export function dismissGlobalAnnouncement() {
  * Check if a single announcement is visible.
  * - Must be within 14 days of release date relative to user_today (age >= 0 && age < 14)
  * - Must not be dismissed
- * - Must not be hidden by hideIf (e.g. hideIf: 'showOnGlobal' hides if profile.settings.showOnGlobal is false)
+ * - Must not be hidden by hideIf: hideIf names a boolean setting; the card is hidden
+ *   once the user has turned it ON (e.g. hideIf: 'showOnGlobal' hides the "join the
+ *   global leaderboard" card for people who already joined).
  */
 export function isAnnouncementVisible(releaseOrAnn, { today, user, dismissedIds } = {}) {
   if (!releaseOrAnn) return false;
@@ -96,7 +98,7 @@ export function isAnnouncementVisible(releaseOrAnn, { today, user, dismissedIds 
       : false;
   if (isDismissed) return false;
 
-  if (ann.hideIf && user?.settings?.[ann.hideIf] === false) {
+  if (ann.hideIf && user?.settings?.[ann.hideIf] === true) {
     return false;
   }
 

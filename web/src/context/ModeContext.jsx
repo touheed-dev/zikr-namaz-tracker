@@ -1,9 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { getItem, setItem } from '../utils/storage.js';
 import { ramadanInfo } from '../utils/hijri.js';
-import { toISODate } from '../utils/dates.js';
-import { useNow } from '../hooks/useNow.js';
 import { PALETTES, DEFAULT_THEME } from '../utils/themes.js';
+import { useToday } from './AuthContext.jsx';
 
 const ModeContext = createContext(null);
 
@@ -22,8 +21,8 @@ function readOffset() {
 export function ModeProvider({ children }) {
   const [mode, setModeState] = useState(readMode);
   const [hijriOffset, setOffsetState] = useState(readOffset);
-  const now = useNow(60000);
-  const today = toISODate(now);
+  // Profile timezone (device timezone before sign-in), same day as everything else.
+  const today = useToday();
 
   const ramadan = useMemo(() => {
     try {

@@ -5,6 +5,34 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.5.1] - 2026-11-29
+
+### Security
+- **Friend-request email privacy.** Requests sent from the global leaderboard stored the target's real email in `friend_requests.email`, which the sender could read with a direct REST select (`select email from friend_requests`). New column `friend_requests.target_user_id` (FK to `profiles`, `on delete cascade`); global rows now have `email = null` (check constraint `friend_requests_target_shape`). Existing rows were converted by `app_private.backfill_global_request_targets()` (stale rows for deleted accounts removed). `authenticated` can now select only `id, requester, via, created_at` from `friend_requests`.
+- Recreated from their latest definitions: `send_friend_request`, `send_friend_request_to_user` (never reads the target's email any more), `list_friend_requests` and `accept_friend_request` / `remove_friend` (incoming = typed email **or** target id), `get_global_leaderboard` (`requested` matches global requests by id only), `export_my_data` (sent global requests resolve the username by id). The two request kinds are never matched against each other (no auto-accept, dedupe or `requested` flag across kinds), so nobody can learn which username owns an email address; accepting either kind clears both via the new helper `app_private.delete_requests_between(a, b)`.
+- `block_user` also deletes an existing friendship, and an unknown user id now returns the same `{ ok: true }` instead of a foreign-key error (no "profile exists" signal).
+- CSP: the inline theme script in `index.html` (blocked by `script-src 'self'`) moved to `public/theme-init.js` (precached by the service worker, excluded from the SPA rewrite). Removed the unused `https://api.aladhan.com` from `connect-src`. New `src/utils/csp.test.js` guards inline scripts, `script-src`, unknown origins and the security headers.
+
+### Fixed
+- **Challenge rewards** no longer cascade from `challenges` (`challenge_rewards_challenge_id_fkey` dropped; new `title` column). `leave_challenge` by an owner and `delete_my_account` hand a friend challenge to the earliest-added accepted member (`app_private.hand_over_challenges`); only a challenge nobody else joined is deleted. Previously the owner leaving a completed challenge, or deleting their account, removed every member's earned points.
+- `create_challenge` daily limit uses `app_private.now()` (and sets `created_at` from it).
+- **Asr default.** `update_settings` used to merge `default_settings()` (including `asr: 'standard'`) into every stored profile, so a stored `asr: 'standard'` cannot be distinguished from a real choice. Profiles without `madhab` get `madhab = 'hanafi'` (`app_private.backfill_default_madhab()`); `update_settings` now stores only the submitted keys and `profiles.settings` defaults to `'{}'` (all SQL readers already apply defaults via `setting_bool` / `default_settings() || settings`). Client: `getPrayerConfig` trusts a legacy `asr` only when it is `'hanafi'`; `DEFAULT_SETTINGS.madhab = 'hanafi'`; the Profile Asr chips and method select read `getPrayerConfig`.
+- **Time zones.** `minutesUntil(hhmm, now, timeZone)` reads `HH:MM` on the profile timezone's wall clock (new `minutesOfDayInTimeZone` in `utils/dates.js`); used by the Today reminders / "in X min" label and the Ramadan iftar/sehri countdown. `ModeProvider` now sits inside `AuthProvider` and uses `useToday()` for the Ramadan day. The prayer-times cache key includes the timezone; `calculatePrayerTimes` no longer falls back to the UTC date.
+- Announcements: `hideIf` now hides a card when the setting is **on** (the global-leaderboard card was shown only to people who had already joined).
+- Friend challenge owner button reads "Leave" when another member joined (ownership passes on), "Delete" otherwise (`utils/challenges.js`).
+
+### Removed
+- Dead Aladhan code (`buildAladhanUrl`, `parseAladhan`, `toAladhanDate`, `METHODS` alias), its e2e route mock, and the Profile City/Country fields (prayer times use the location from the Times page; the stored values stay in settings and the export).
+
+### Changed
+- CI: npm cache in `setup-node`, and a concurrency group that cancels superseded pull-request runs.
+- Docs: `docs/ARCHITECTURE.md` and README refreshed (on-device `adhan`, PostgreSQL 17, current test counts, CSP, how to run e2e locally with the local anon key).
+
+### Migrations
+- `20261129000001_friend_request_privacy.sql`
+- `20261129000002_challenge_rewards_and_fixes.sql`
+- `20261129000003_settings_madhab.sql`
+
 ## [1.5.0] - 2026-11-14
 
 ### Added

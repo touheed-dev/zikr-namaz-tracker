@@ -7,6 +7,8 @@ import { Card, Avatar, ProgressBar, LoadingBlocks, ErrorState, EmptyState, Dialo
 import { PageHead } from '../components/layout/AppShell.jsx';
 import { WEEK_LETTERS } from '../utils/dates.js';
 import { PRAYERS, PRAYER_LABELS } from '../utils/points.js';
+import { leaveAction } from '../utils/challenges.js';
+import { useAuth } from '../context/AuthContext.jsx';
 
 export const TEMPLATES = [
   { template: 'fajr7', title: '7 days of Fajr in Jamaat', sub: 'Fajr in Jamaat on 7 days', reward: 50 },
@@ -25,6 +27,8 @@ function ChallengeTabs() {
 }
 
 function FriendChallengeCard({ c, onRespond, onLeave, busy }) {
+  const { user } = useAuth();
+  const leave = leaveAction(c, user?.id);
   const accepted = c.members.filter((m) => m.status === 'accepted');
   const others = accepted.length - 1;
   return (
@@ -64,7 +68,7 @@ function FriendChallengeCard({ c, onRespond, onLeave, busy }) {
         <div className="tiny muted">
           Days count when every member who joined prayed it, marked within 3 days.
           {' '}
-          <button type="button" className="linkbtn" disabled={busy} onClick={() => onLeave(c)}>{c.isOwner ? 'Delete' : 'Leave'}</button>
+          <button type="button" className="linkbtn" disabled={busy} onClick={() => onLeave(c, leave)}>{leave.label}</button>
         </div>
       )}
     </Card>
@@ -154,7 +158,7 @@ function FriendTab() {
           c={c}
           busy={busy}
           onRespond={(ch, yes) => run(() => api.respond(ch.id, yes), yes ? 'Joined' : 'Declined')}
-          onLeave={(ch) => run(() => api.leave(ch.id), ch.isOwner ? 'Challenge deleted' : 'Left challenge')}
+          onLeave={(ch, leave) => run(() => api.leave(ch.id), leave.done)}
         />
       )))}
 

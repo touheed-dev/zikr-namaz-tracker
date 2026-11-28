@@ -1,6 +1,7 @@
 /* Zikr & Namaz service worker
- * - Supabase and any other cross-origin request (Aladhan, fonts) is never
- *   touched: network-only, so logs and auth are always live.
+ * - Supabase and any other cross-origin request (Quran audio, city search,
+ *   fonts) is never touched: network-only, so logs and auth are always live.
+ * - /theme-init.js (palette before first paint): network-first, cached copy offline.
  * - Navigations: network-first, falling back to the cached app shell, then to
  *   /offline.html.
  * - Hashed build assets (/assets/*): cache-first (their names change per build).
@@ -14,7 +15,7 @@ const ASSETS = `${VERSION}-assets`;
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(SHELL)
-      .then((c) => c.addAll(['/offline.html', '/icon.svg', '/manifest.webmanifest']))
+      .then((c) => c.addAll(['/offline.html', '/icon.svg', '/manifest.webmanifest', '/theme-init.js']))
       .then(() => self.skipWaiting()),
   );
 });
@@ -32,9 +33,14 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
 
-  // Network-only for everything not on our origin (Supabase, Aladhan, fonts).
+  // Network-only for everything not on our origin (Supabase, audio, fonts).
   if (url.origin !== self.location.origin) return;
   if (url.pathname.includes('/rest/v1/') || url.pathname.includes('/auth/v1/')) return;
+
+  if (url.pathname === '/theme-init.js') {
+    event.respondWith(fetch(req).catch(() => caches.match('/theme-init.js')));
+    return;
+  }
 
   if (req.mode === 'navigate') {
     event.respondWith(

@@ -19,32 +19,33 @@ export default function Today() {
   return ramadanActive ? <RamadanToday /> : <NormalToday />;
 }
 
-function nextPrayer(times, now) {
+function nextPrayer(times, now, timeZone) {
   if (!times) return null;
   for (const p of PRAYERS) {
-    const m = minutesUntil(times[p], now);
+    const m = minutesUntil(times[p], now, timeZone);
     if (m !== null && m > 0) return { prayer: p, mins: m };
   }
   return null;
 }
 
-function Reminder({ times, now, settings, isMarked, zikrDone }) {
+function Reminder({ times, now, timeZone, settings, isMarked, zikrDone }) {
   if (!times) return null;
-  const next = nextPrayer(times, now);
+  const until = (t) => minutesUntil(t, now, timeZone);
+  const next = nextPrayer(times, now, timeZone);
   if (settings.jamaatNudge && next && next.mins <= 15) {
     return <ReminderLine>{PRAYER_LABELS[next.prayer]} in {next.mins} min. A good moment to head to the masjid.</ReminderLine>;
   }
   if (settings.azanAlert) {
     for (const p of PRAYERS) {
-      const m = minutesUntil(times[p], now);
+      const m = until(times[p]);
       if (m !== null && m <= 0 && m > -20 && !isMarked(p)) {
         return <ReminderLine>It is time for {PRAYER_LABELS[p]}.</ReminderLine>;
       }
     }
   }
   if (settings.azkarReminder) {
-    const afterFajr = minutesUntil(times.fajr, now) <= 0 && minutesUntil(times.dhuhr, now) > 0;
-    const afterAsr = minutesUntil(times.asr, now) <= 0 && minutesUntil(times.maghrib, now) > 0;
+    const afterFajr = until(times.fajr) <= 0 && until(times.dhuhr) > 0;
+    const afterAsr = until(times.asr) <= 0 && until(times.maghrib) > 0;
     if (afterFajr && !zikrDone('morning')) return <ReminderLine>Morning azkar, after Fajr.</ReminderLine>;
     if (afterAsr && !zikrDone('evening')) return <ReminderLine>Evening azkar, after Asr.</ReminderLine>;
   }
@@ -69,14 +70,14 @@ function NormalToday() {
   const zk = useZikr(today, today);
   const nf = useNafl(today, today);
   const qr = useQuran(today, today);
-  const { times, error: timesError } = usePrayerTimes(today);
+  const { times, error: timesError, timeZone } = usePrayerTimes(today);
   const [qazaUsed, setQazaUsed] = useState(false);
 
   const hasLocation = user?.settings?.lat != null && user?.settings?.lng != null;
   const prayerInfo = useMemo(() => getCurrentAndNextPrayer(times, now), [times, now]);
 
   const doneToday = pr.entries.filter((e) => e.date === today && DONE_STATUSES.includes(e.status)).length;
-  const next = useMemo(() => nextPrayer(times, now), [times, now]);
+  const next = useMemo(() => nextPrayer(times, now, timeZone), [times, now, timeZone]);
   const s = summary.data;
 
   // One hadith card per screen, chosen per day: Namaz area on even days,
@@ -148,6 +149,7 @@ function NormalToday() {
       <Reminder
         times={times}
         now={now}
+        timeZone={timeZone}
         settings={user.settings}
         isMarked={(p) => Boolean(pr.get(today, p))}
         zikrDone={(slot) => zk.isDone(today, slot)}
