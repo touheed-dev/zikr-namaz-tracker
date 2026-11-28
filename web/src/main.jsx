@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
+import { Analytics } from '@vercel/analytics/react';
 import App from './App.jsx';
 import { AuthProvider } from './context/AuthContext.jsx';
 import { ModeProvider } from './context/ModeContext.jsx';
@@ -25,6 +26,8 @@ createRoot(document.getElementById('root')).render(
           </AuthProvider>
         </ThemeProvider>
       </ToastProvider>
+      {/* Cookieless page-view analytics; same-origin /_vercel/insights in production only */}
+      {import.meta.env.PROD && <Analytics />}
     </BrowserRouter>
   </StrictMode>,
 );

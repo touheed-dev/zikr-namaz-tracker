@@ -216,6 +216,9 @@
 .input:focus-visible, .select:focus-visible { outline: 3px solid var(--focus); outline-offset: 1px; }
 .input[aria-invalid='true'] { border-color: var(--danger); }
 .field__error { font-size: 13px; color: var(--danger); }
+.textarea { min-height: 140px; resize: vertical; line-height: 1.5; font: inherit; }
+.field__counter { font-size: 12px; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+.field__counter[data-state='bad'] { color: var(--danger); }
 
 /* ------------------------------------------------------------- stepper */
 .stepper { display: grid; grid-template-columns: 52px 1fr 52px; align-items: center; gap: 10px; background: var(--inset); border-radius: var(--r-md); padding: 8px; }

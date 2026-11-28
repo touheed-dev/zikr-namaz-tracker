@@ -93,12 +93,21 @@ test('every external origin used in src/ is allowed by the CSP', () => {
   }
 });
 
+test('Supabase REST, realtime and Edge Functions are reachable; Vercel Analytics is same-origin', () => {
+  const connect = directives['connect-src'] || [];
+  assert.ok(allowedBy('https://abcdefgh.supabase.co', connect), 'REST / Edge Functions (/functions/v1/notify-feedback)');
+  assert.ok(allowedBy('wss://abcdefgh.supabase.co', connect), 'realtime');
+  assert.ok(connect.includes("'self'"), '/_vercel/insights is same-origin');
+  assert.ok(vercel.rewrites[0].source.includes('_vercel/'), '/_vercel/* is never rewritten to index.html');
+});
+
 test('security headers are present', () => {
   assert.equal(header('X-Content-Type-Options'), 'nosniff');
   assert.equal(header('X-Frame-Options'), 'DENY');
   assert.equal(header('Referrer-Policy'), 'strict-origin-when-cross-origin');
   assert.match(header('Strict-Transport-Security'), /max-age=63072000; includeSubDomains/);
   assert.match(header('Permissions-Policy'), /geolocation=\(self\)/);
+  assert.equal(header('Cross-Origin-Opener-Policy'), 'same-origin');
   assert.deepEqual(directives['frame-ancestors'], ["'none'"]);
   assert.deepEqual(directives['object-src'], ["'none'"]);
 });

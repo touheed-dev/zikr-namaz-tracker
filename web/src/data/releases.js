@@ -20,6 +20,25 @@
 
 export const RELEASES = [
   {
+    version: '1.6.0',
+    date: '2026-11-29',
+    title: 'Send us feedback',
+    announcement: {
+      id: 'feedback',
+      title: 'Send us feedback',
+      body: 'Found a bug or have an idea? Tell us from the new Developer page.',
+      cta: { label: 'Send feedback', to: '/developer' },
+      icon: 'code',
+      navDot: '/developer',
+    },
+    highlights: [
+      'New Developer page in More: the app is open source, with a link to the code',
+      'Send feedback (bug, suggestion or other) right from the app, once a day',
+      'Stronger security settings for the website',
+      'Anonymous, cookie-free page visit counts so we can see which screens are used',
+    ],
+  },
+  {
     version: '1.5.1',
     date: '2026-11-29',
     title: 'Privacy and reliability fixes',

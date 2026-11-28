@@ -25,6 +25,12 @@
 
 ## What's new
 
+### v1.6.0 — 29 Nov 2026: Developer page & feedback
+- New **Developer** page in More: the app is open source, with a link to the code.
+- Send feedback (bug, suggestion or other) from the app, once every 24 hours. The app version and a short device description (for example "Android · Chrome 131") are attached; your email address is not.
+- Stronger website security headers.
+- Anonymous, cookie-free page visit counts (Vercel Web Analytics).
+
 ### v1.5.1 — 29 Nov 2026: Privacy and reliability fixes
 - Friend requests sent from the global leaderboard no longer keep the other person's email address.
 - Your theme shows straight away when the app opens (no flash of the default colours).
