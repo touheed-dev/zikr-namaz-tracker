@@ -5,6 +5,28 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.6.0] - 2026-11-29
+
+### Added
+- `/developer` page (More → Developer): neutral "open source" intro with a link to the repository (new tab, `rel="noopener noreferrer"`) and a feedback form: Bug / Suggestion / Other chips, 10–1000 character textarea with a live counter (code points, like `char_length`), attached app version (`__APP_VERSION__`, validated) and a short device string (platform + browser name and major version only, ≤ 200 chars; `utils/feedback.js`). States: sending, sent, "one feedback every 24 hours, next: …" (also shown up front via `my_feedback_cooldown`), validation and generic errors.
+- Migration `20261129000004_feedback_admin.sql`:
+  - `public.feedback` (RLS: own rows only; no direct writes; `on delete cascade` from `auth.users`; `service_role` may select and update `emailed_at` only).
+  - `app_private.admins` (no rows inserted; no grants), `app_private.is_admin`, `app_private.require_admin`, `app_private.clean_text`, `app_private.feedback_next_allowed`.
+  - `submit_feedback(category, message, app_version, device)`: auth required, control characters stripped (newline kept, CRLF → LF), every field validated, 1 per user per rolling 24 h on `app_private.now()` (per-user advisory lock against parallel submits) → `rate_limited`.
+  - `my_feedback_cooldown()`, `am_i_admin()`.
+  - `admin_stats(p_days 1..90)` (aggregates only, UTC days), `admin_list_feedback(status, limit 1..100, offset)` (sender username or null, never email or user id), `admin_set_feedback_status(id, status)`; all raise `forbidden` for non-admins.
+  - `export_my_data` recreated from its latest definition (`20261129000001`) with the user's feedback.
+- Edge Function `supabase/functions/notify-feedback` (Deno): verifies the caller's JWT, atomically claims the caller's own not-yet-emailed row with the service role (idempotent; released again if sending fails), sends through the Resend REST API (`onboarding@resend.dev` → `FEEDBACK_TO_EMAIL`, subject `[Feedback] <category> - v<version>`, HTML-escaped HTML part + text part), returns only generic errors, CORS limited to the site, its Vercel previews and localhost. Feedback is saved even when the email fails.
+- `/admin` (More → Admin, shown only when `am_i_admin()`; everyone else gets the normal Not Found page): stat tiles, CSS bar charts per day (`utils/adminCharts.js`), 7/30/90-day range, feedback inbox with status filter and "Mark reviewed / resolved" (optimistic with rollback), link to the Vercel Analytics dashboard.
+- `@vercel/analytics` (`<Analytics />`, production builds only; same-origin `/_vercel/insights`).
+- `.github/dependabot.yml`: npm in `/web` and GitHub Actions, weekly.
+
+### Security
+- `Cross-Origin-Opener-Policy: same-origin`; `/_vercel/*` excluded from the SPA rewrite. Existing nosniff, Referrer-Policy, X-Frame-Options DENY + `frame-ancestors 'none'`, HSTS (2 years, includeSubDomains, preload) and Permissions-Policy (`geolocation=(self)`) kept and now covered by `csp.test.js`. Edge Function URLs are covered by `connect-src https://*.supabase.co`.
+
+### Migrations
+- `20261129000004_feedback_admin.sql`
+
 ## [1.5.1] - 2026-11-29
 
 ### Security

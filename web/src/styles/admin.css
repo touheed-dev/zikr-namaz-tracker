@@ -1,0 +1,24 @@
+/* ------------------------------------------------- developer + admin pages */
+.attached { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 13px; }
+.attached dt { color: var(--muted); }
+.attached dd { margin: 0; word-break: break-word; }
+
+.stat-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@media (min-width: 768px) { .stat-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.stat-tile { background: var(--inset); border-radius: var(--r-md); padding: 12px 14px; }
+.stat-tile__value { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.stat-tile__label { font-size: 12px; color: var(--muted); }
+
+/* Simple CSS bar chart: one bar per day, height = --h (0..100) */
+.bars {
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(2px, 1fr); align-items: end;
+  gap: 2px; height: 96px; padding: 4px 0; border-bottom: 1px solid var(--line);
+}
+.bars__bar { background: var(--accent); border-radius: 2px 2px 0 0; min-height: 1px; height: calc(var(--h, 0) * 1%); }
+.bars__bar[data-zero='true'] { background: var(--line); }
+.bars__axis { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+.feedback-item { display: flex; flex-direction: column; gap: 6px; padding: 12px 0; border-top: 1px solid var(--line); }
+.feedback-item:first-child { border-top: 0; }
+.feedback-item__message { white-space: pre-wrap; word-break: break-word; }
+.feedback-item__meta { font-size: 12px; color: var(--muted); }

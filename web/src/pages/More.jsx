@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import { useAuth, useToday } from '../context/AuthContext.jsx';
 import { PageHead } from '../components/layout/AppShell.jsx';
 import { Card, Icon } from '../components/ui/index.jsx';
+import { useAsync } from '../hooks/useAsync.js';
+import { admin as adminApi } from '../api/index.js';
 import {
   getActiveNavDots,
   getDismissedAnnouncementIds,
@@ -64,6 +66,20 @@ const MORE_LINKS = [
   },
 ];
 
+const ADMIN_LINK = {
+  to: '/admin',
+  title: 'Admin',
+  hint: 'Usage overview and feedback inbox',
+  icon: 'shield',
+};
+
+const DEVELOPER_LINK = {
+  to: '/developer',
+  title: 'Developer',
+  hint: 'Open source code and send feedback',
+  icon: 'code',
+};
+
 export default function More() {
   const { user } = useAuth();
   const today = useToday();
@@ -92,6 +108,10 @@ export default function More() {
     user,
     dismissedIds,
   });
+
+  // UI hint only; the admin RPCs check on the server. Errors simply hide the row.
+  const adminCheck = useAsync(() => adminApi.amIAdmin(), [user?.id]);
+  const links = [...MORE_LINKS, ...(adminCheck.data === true ? [ADMIN_LINK] : []), DEVELOPER_LINK];
 
   return (
     <>
@@ -128,7 +148,7 @@ export default function More() {
 
       <Card className="card--tight">
         <nav aria-label="More options" className="list">
-          {MORE_LINKS.map((item) => {
+          {links.map((item) => {
             const hasDot = (item.to === '/whats-new' && unseen) || activeNavDots.has(item.to);
             return (
               <Link

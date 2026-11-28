@@ -19,12 +19,14 @@ const RamadanMap = lazy(() => import('./pages/RamadanMap.jsx'));
 const Times = lazy(() => import('./pages/Times.jsx'));
 const More = lazy(() => import('./pages/More.jsx'));
 const WhatsNew = lazy(() => import('./pages/WhatsNew.jsx'));
+const Developer = lazy(() => import('./pages/Developer.jsx'));
+const Admin = lazy(() => import('./pages/Admin.jsx'));
 
 const TITLES = {
   '/': 'Today', '/streak': 'Track', '/history': 'Log and edit', '/quran': 'Quran', '/nafl': 'Nafl',
   '/friends': 'Friends', '/challenges': 'Challenges', '/challenges/personal': 'Personal challenges',
   '/badges': 'Badges', '/report': 'Weekly report', '/profile': 'Profile', '/ramadan/map': 'Ramadan map',
-  '/times': 'Prayer times', '/more': 'More', '/whats-new': "What's new",
+  '/times': 'Prayer times', '/more': 'More', '/whats-new': "What's new", '/developer': 'Developer',
   '/login': 'Sign in', '/signup': 'Sign up', '/forgot-password': 'Forgot password', '/reset-password': 'Reset password',
 };
 
@@ -65,6 +67,9 @@ export default function App() {
             <Route path="/times" element={<Times />} />
             <Route path="/more" element={<More />} />
             <Route path="/whats-new" element={<WhatsNew />} />
+            <Route path="/developer" element={<Developer />} />
+            {/* renders the normal Not Found page unless am_i_admin() is true */}
+            <Route path="/admin" element={<Admin />} />
             <Route path="*" element={<NotFound />} />
           </Route>
         </Routes>
