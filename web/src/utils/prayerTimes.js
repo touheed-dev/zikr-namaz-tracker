@@ -7,6 +7,7 @@ import {
   HighLatitudeRule,
 } from 'adhan';
 import { getJSON, setJSON, keysWithPrefix, removeItem } from './storage.js';
+import { todayInTimeZone, minutesOfDayInTimeZone } from './dates.js';
 
 const CACHE_PREFIX = 'zn_pt:';
 const CONFIG_CACHE_KEY = 'zn_prayer_config';
@@ -26,8 +27,6 @@ export const CALCULATION_METHODS = [
   { id: 'dubai', label: 'Dubai' },
   { id: 'singapore', label: 'Singapore (MUIS)' },
 ];
-
-export const METHODS = CALCULATION_METHODS; // backwards compatibility
 
 export const MADHABS = [
   { id: 'hanafi', label: 'Hanafi (Later Asr)' },
@@ -72,6 +71,16 @@ export function normalizeMadhab(val) {
   return null;
 }
 
+/**
+ * The legacy `asr` setting is only trusted when it says 'hanafi'. Older
+ * versions stored the default 'standard' on every save, so a stored
+ * 'standard' cannot be told apart from a real choice; an explicit Shafi
+ * choice is stored as `madhab: 'shafi'`.
+ */
+export function normalizeLegacyAsr(val) {
+  return normalizeMadhab(val) === 'hanafi' ? 'hanafi' : null;
+}
+
 export function normalizeIshaEnd(val) {
   if (val == null || val === '') return null;
   const str = String(val).toLowerCase().trim();
@@ -112,7 +121,7 @@ export function getMethodParams(methodId) {
 }
 
 export function getMadhab(madhab, asr) {
-  const norm = normalizeMadhab(madhab) || normalizeMadhab(asr) || 'hanafi';
+  const norm = normalizeMadhab(madhab) || normalizeLegacyAsr(asr) || 'hanafi';
   return norm === 'shafi' ? Madhab.Shafi : Madhab.Hanafi;
 }
 
@@ -128,37 +137,6 @@ export function getHighLatitudeRule(rule) {
     default:
       return null;
   }
-}
-
-/** "2026-11-02" -> "02-11-2026" (Aladhan legacy test compatibility) */
-export function toAladhanDate(iso) {
-  const [y, m, d] = (iso || '').split('-');
-  return `${d}-${m}-${y}`;
-}
-
-export function buildAladhanUrl({ dateISO, city, country, method, asr }) {
-  const q = new URLSearchParams({
-    city: city || 'Mumbai',
-    country: country || 'India',
-    method: String(method || 1),
-    school: asr === 'hanafi' ? '1' : '0',
-  });
-  return `https://api.aladhan.com/v1/timingsByCity/${toAladhanDate(dateISO)}?${q}`;
-}
-
-const clean = (t) => (t || '').slice(0, 5);
-
-export function parseAladhan(json) {
-  const t = json?.data?.timings;
-  if (!t) throw new Error('No prayer times in response');
-  return {
-    fajr: clean(t.Fajr),
-    sunrise: clean(t.Sunrise),
-    dhuhr: clean(t.Dhuhr),
-    asr: clean(t.Asr),
-    maghrib: clean(t.Maghrib),
-    isha: clean(t.Isha),
-  };
 }
 
 /**
@@ -252,19 +230,19 @@ export function setCachedPrayerConfig(config) {
 
 /**
  * Derives the single effective prayer calculation configuration.
- * Precedence: settings.madhab -> legacy settings.asr (mapped) -> cachedConfig -> default 'hanafi'.
+ * Precedence: settings.madhab -> legacy settings.asr (only 'hanafi' is trusted) -> cachedConfig -> default 'hanafi'.
  * Same pattern for method (legacy numeric IDs) and ishaEnd.
  */
 export function getPrayerConfig(settings, cached) {
   const s = settings || {};
   const c = cached !== undefined ? (cached || {}) : (getCachedPrayerConfig() || {});
 
-  // madhab: settings.madhab -> legacy settings.asr -> cached.madhab -> legacy cached.asr -> default 'hanafi'
+  // madhab: settings.madhab -> legacy settings.asr ('hanafi' only) -> cached.madhab -> default 'hanafi'
   const madhab =
     normalizeMadhab(s.madhab) ??
-    normalizeMadhab(s.asr) ??
+    normalizeLegacyAsr(s.asr) ??
     normalizeMadhab(c?.madhab) ??
-    normalizeMadhab(c?.asr) ??
+    normalizeLegacyAsr(c?.asr) ??
     'hanafi';
 
   // method: settings.method -> cached.method -> default 'karachi'
@@ -315,8 +293,8 @@ export function getPrayerConfig(settings, cached) {
 
 export function calculatePrayerTimes(opts = {}) {
   const config = getPrayerConfig(opts);
-  const dateISO = opts.dateISO || new Date().toISOString().slice(0, 10);
   const timeZone = opts.timeZone;
+  const dateISO = opts.dateISO || todayInTimeZone(timeZone);
 
   const [y, m, d] = dateISO.split('-').map(Number);
   const date = new Date(y, m - 1, d);
@@ -361,7 +339,9 @@ export function calculatePrayerTimes(opts = {}) {
 function cacheKey(opts = {}) {
   const config = getPrayerConfig(opts);
   const dateISO = opts.dateISO || '';
-  return `${CACHE_PREFIX}${dateISO}:${config.lat}:${config.lng}:${config.method}:${config.madhab}:${config.highLat}:${config.ishaEnd}`;
+  // HH:MM strings are formatted in the profile timezone, so it is part of the key
+  const tz = opts.timeZone || 'device';
+  return `${CACHE_PREFIX}${dateISO}:${tz}:${config.lat}:${config.lng}:${config.method}:${config.madhab}:${config.highLat}:${config.ishaEnd}`;
 }
 
 /**
@@ -404,7 +384,7 @@ export function hydratePrayerTimes(data, dateISO) {
  * On-device offline prayer times with localStorage caching.
  * Maintains identical exported API so Today page keeps working.
  */
-export async function getPrayerTimes(opts = {}, _extra) {
+export async function getPrayerTimes(opts = {}) {
   const key = cacheKey(opts);
   try {
     const cached = getJSON(key);
@@ -482,8 +462,12 @@ export function formatTimeCompact(input) {
   return str.replace(/\s*(am|pm)$/i, '');
 }
 
-/** Minutes from `now` (a Date) until hh:mm or target time today. Negative if past. */
-export function minutesUntil(hhmm, now = new Date()) {
+/**
+ * Minutes from `now` (a Date) until hh:mm or target time today. Negative if past.
+ * "HH:MM" strings are wall-clock times in `timeZone` (the profile timezone the
+ * times were formatted in). Without a timeZone the device clock is used.
+ */
+export function minutesUntil(hhmm, now = new Date(), timeZone) {
   if (hhmm == null || hhmm === '' || hhmm === '--:--') return null;
 
   const nowDate = now instanceof Date && !isNaN(now.getTime()) ? now : new Date();
@@ -500,6 +484,10 @@ export function minutesUntil(hhmm, now = new Date()) {
       const h = Number(match[1]);
       const m = Number(match[2]);
       if (h >= 0 && h < 24 && m >= 0 && m < 60) {
+        if (timeZone) {
+          const nowMins = minutesOfDayInTimeZone(nowDate, timeZone);
+          if (nowMins != null) return Math.round(h * 60 + m - nowMins);
+        }
         const target = new Date(nowDate);
         target.setHours(h, m, 0, 0);
         return Math.round((target.getTime() - nowDate.getTime()) / 60000);

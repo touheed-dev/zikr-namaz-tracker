@@ -13,14 +13,14 @@ import { addDays } from '../utils/dates.js';
 
 const ODD_NIGHTS = [21, 23, 25, 27, 29];
 
-function IftarCard({ times, timesError, now }) {
+function IftarCard({ times, timesError, now, timeZone }) {
   if (timesError) {
-    return <Card><p className="small muted">Prayer times are unavailable right now, so the iftar countdown is hidden. Check your city in Profile.</p></Card>;
+    return <Card><p className="small muted">Prayer times are unavailable right now, so the iftar countdown is hidden. Check your location on the Times page.</p></Card>;
   }
   if (!times) return <Skeleton height={190} />;
-  const toIftar = minutesUntil(times.maghrib, now);
-  const toFajr = minutesUntil(times.fajr, now);
-  const toSunrise = minutesUntil(times.sunrise || times.fajr, now);
+  const toIftar = minutesUntil(times.maghrib, now, timeZone);
+  const toFajr = minutesUntil(times.fajr, now, timeZone);
+  const toSunrise = minutesUntil(times.sunrise || times.fajr, now, timeZone);
   const span = Math.max(1, toIftar - toSunrise); // minutes from sunrise to iftar
   const progress = Math.min(1, Math.max(0, -toSunrise / span));
   // dot on the arc from sunrise (left) to iftar (right)
@@ -66,7 +66,7 @@ export default function RamadanToday() {
   const { ramadan, hijriOffset } = useMode();
   const nf = useNafl(today, today);
   const qr = useQuran(ramadan.inRamadan ? ramadan.startISO : addDays(today, -29), today);
-  const { times, error: timesError } = usePrayerTimes(today);
+  const { times, error: timesError, timeZone } = usePrayerTimes(today);
 
   const get = (n) => nf.get(today, n);
   const isDone = (n) => Boolean(get(n)?.done);
@@ -81,7 +81,7 @@ export default function RamadanToday() {
   };
 
   const day = ramadan.inRamadan ? ramadan.day : null;
-  const afterMaghrib = times ? minutesUntil(times.maghrib, now) <= 0 : false;
+  const afterMaghrib = times ? minutesUntil(times.maghrib, now, timeZone) <= 0 : false;
   const nightNow = day ? (afterMaghrib ? day + 1 : day) : null;
   const pagesToday = qr.pagesOn(today);
   const ramadanPages = qr.entries.reduce((n, e) => n + e.pages, 0);
@@ -102,7 +102,7 @@ export default function RamadanToday() {
 
       <div className="layout-2col">
         <div className="layout-2col__left">
-          <IftarCard times={times} timesError={timesError} now={now} />
+          <IftarCard times={times} timesError={timesError} now={now} timeZone={timeZone} />
 
           {nf.error ? <ErrorState error={nf.error} onRetry={nf.reload} /> : (
             <div className="grid-2">

@@ -7,7 +7,7 @@ import { todayInTimeZone } from '../utils/dates.js';
 import { useNow } from '../hooks/useNow.js';
 
 export const DEFAULT_SETTINGS = {
-  city: 'Mumbai', country: 'India', method: 1, asr: 'standard',
+  city: 'Mumbai', country: 'India', method: 1, asr: 'standard', madhab: 'hanafi',
   azanAlert: true, jamaatNudge: true, azkarReminder: false,
   smartFix: true, smartFixChoice: null,
   shareStats: true, shareHeatmap: false, shareQuran: false,

@@ -193,7 +193,9 @@ select tests.eq((select count(*) from profiles where id = :'a')::int, 0, 'profil
 select tests.eq(((select count(*) from prayer_logs where user_id = :'a') + (select count(*) from zikr_logs where user_id = :'a')
                + (select count(*) from quran_logs where user_id = :'a') + (select count(*) from nafl_logs where user_id = :'a'))::int,
                 0, 'all logs cascaded');
-select tests.eq((select count(*) from challenges where owner_id = :'a')::int, 0, 'owned challenges cascaded');
+select tests.eq((select count(*) from challenges where owner_id = :'a')::int, 0, 'no challenge left owned by the deleted account');
+select tests.eq((select owner_id from challenges where id = (:'ch'::jsonb ->> 'id')::uuid), :'b'::uuid,
+                'friend challenge handed over to the accepted member');
 select tests.eq((select count(*) from friendships where :'a' in (requester, addressee))::int, 0, 'friendships cascaded');
 select tests.eq((select count(*) from friend_requests where requester = :'a')::int, 0, 'sent requests cascaded');
 select tests.eq((select count(*) from friend_requests where email = 'newperson@test.dev')::int, 1, 'other users'' requests untouched');

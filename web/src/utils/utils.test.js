@@ -6,7 +6,8 @@ import {
 import { paraLabel, khatamProgress, quranLevel, formatPoints } from './points.js';
 import { buildNamazGrid, completeDates, currentStreak, bestStreak } from './heatmap.js';
 import { hijriParts, ramadanInfo } from './hijri.js';
-import { formatTime12, minutesUntil, formatCountdown, parseAladhan, buildAladhanUrl } from './prayerTimes.js';
+import { formatTime12, minutesUntil, formatCountdown } from './prayerTimes.js';
+import { minutesOfDayInTimeZone } from './dates.js';
 
 test('date maths across month and year boundaries', () => {
   assert.equal(addDays('2026-12-31', 1), '2027-01-01');
@@ -108,8 +109,12 @@ test('prayer time helpers', () => {
   assert.equal(minutesUntil('17:55', now), 10);
   assert.equal(formatCountdown(168), '2h 48m');
   assert.equal(formatCountdown(0), 'now');
-  const t = parseAladhan({ data: { timings: { Fajr: '05:20 (IST)', Sunrise: '06:35', Dhuhr: '12:20', Asr: '15:40', Maghrib: '17:55', Isha: '19:10' } } });
-  assert.equal(t.fajr, '05:20');
-  assert.match(buildAladhanUrl({ dateISO: '2026-11-02', city: 'Mumbai', country: 'India', method: 1, asr: 'hanafi' }),
-    /timingsByCity\/02-11-2026\?city=Mumbai&country=India&method=1&school=1$/);
+});
+
+test('minutes of day in a named timezone', () => {
+  const instant = new Date(Date.UTC(2026, 10, 2, 18, 30, 0)); // 00:00 next day in India
+  assert.equal(minutesOfDayInTimeZone(instant, 'Asia/Kolkata'), 0);
+  assert.equal(minutesOfDayInTimeZone(instant, 'UTC'), 18 * 60 + 30);
+  assert.equal(minutesOfDayInTimeZone(instant, 'Not/AZone'), null);
+  assert.equal(minutesOfDayInTimeZone(new Date('invalid'), 'UTC'), null);
 });

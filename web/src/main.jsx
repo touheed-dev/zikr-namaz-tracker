@@ -14,15 +14,16 @@ createRoot(document.getElementById('root')).render(
   <StrictMode>
     <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
       <ToastProvider>
-        <ModeProvider>
-          <ThemeProvider>
-            <AuthProvider>
+        <ThemeProvider>
+          <AuthProvider>
+            {/* inside AuthProvider so the Ramadan day uses the profile timezone */}
+            <ModeProvider>
               <QuranPlayerProvider>
                 <App />
               </QuranPlayerProvider>
-            </AuthProvider>
-          </ThemeProvider>
-        </ModeProvider>
+            </ModeProvider>
+          </AuthProvider>
+        </ThemeProvider>
       </ToastProvider>
     </BrowserRouter>
   </StrictMode>,

@@ -9,10 +9,8 @@ const A = { name: 'Amina', email: `amina.${uniq}@e2e.test`, password: 'password-
 const B = { name: 'Bilal', email: `bilal.${uniq}@e2e.test`, password: 'password-123' };
 const PRAYERS = ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
 
-const TIMES = { Fajr: '05:12', Sunrise: '06:30', Dhuhr: '12:24', Asr: '15:44', Maghrib: '18:04', Isha: '19:18' };
-
+// Prayer times are calculated on the device (adhan), so nothing is mocked here.
 async function prepare(page) {
-  await page.route('https://api.aladhan.com/**', (r) => r.fulfill({ json: { data: { timings: TIMES } } }));
   const problems = [];
   page.on('pageerror', (e) => problems.push(e.message));
   return problems;
