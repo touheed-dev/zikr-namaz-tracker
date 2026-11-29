@@ -20,6 +20,23 @@
 
 export const RELEASES = [
   {
+    version: '1.7.0',
+    date: '2026-11-29',
+    title: 'Sign in with Google',
+    announcement: {
+      id: 'google-signin',
+      title: 'Sign in with Google',
+      body: 'Sign in with your Google account, or connect it to your account in Profile.',
+      cta: { label: 'Open Profile', to: '/profile' },
+      icon: 'user',
+    },
+    highlights: [
+      'Continue with Google on the sign-in and sign-up pages',
+      'Profile > Sign-in methods: see how you sign in and connect Google to an existing account',
+      'A quick security check on sign-in, sign-up and password reset keeps bots out',
+    ],
+  },
+  {
     version: '1.6.0',
     date: '2026-11-29',
     title: 'Send us feedback',

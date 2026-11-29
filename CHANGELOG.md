@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.7.0] - 2026-11-29
+
+### Added
+- **Google sign-in** (shown only when `VITE_GOOGLE_AUTH_ENABLED === 'true'`): "Continue with Google" on Sign in and Sign up (`signInWithOAuth`, `redirectTo: <origin>/auth/callback`, via `api/auth.js`). New `/auth/callback` route (inside `PublicOnlyLayout`): the implicit-flow session is read from the URL by supabase-js, then the layout continues to Today; provider errors are shown as friendly text (never echoed) with a link back to sign in, plus a 10 s timeout.
+- First Google sign-in adopts the device timezone once (OAuth sign-ups send none): `shouldAdoptDeviceTimeZone` in `utils/authConfig.js`, applied in `AuthContext.loadUser` only for a brand-new (< 10 min) non-email account.
+- **Profile → Sign-in methods**: linked identities (`getUserIdentities`), "Connect Google" (`linkIdentity`, back to `/profile`), "Disconnect" (`unlinkIdentity`) only while more than one method remains.
+- **Cloudflare Turnstile** (only when `VITE_TURNSTILE_SITE_KEY` is set): explicit-render widget on sign up, email sign in and forgot password; the token is passed as `captchaToken` to the Supabase auth calls and the widget is reset after every attempt (`components/ui/Turnstile.jsx`).
+- Migration `20261129000005_oauth_profile.sql`: `app_private.handle_new_user` recreated from its latest definition: name from `name`, then `full_name`, then the email prefix, then "Friend"; control characters removed; 60-character limit kept.
+
+### Security
+- CSP: `script-src 'self' https://challenges.cloudflare.com`, `frame-src https://challenges.cloudflare.com` (tested). Captcha is not enabled in `supabase/config.toml` (local/CI keep working).
+- Forgot password never says whether an address is a Google-only account (that would reveal who has an account); when Google is enabled, the same note is shown to everyone after submitting.
+
+### Migrations
+- `20261129000005_oauth_profile.sql`
+
 ## [1.6.0] - 2026-11-29
 
 ### Added

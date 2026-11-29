@@ -25,6 +25,11 @@
 
 ## What's new
 
+### v1.7.0 — 29 Nov 2026: Sign in with Google
+- "Continue with Google" on the sign-in and sign-up pages.
+- Profile → Sign-in methods: see how you sign in and connect Google to your existing account.
+- A quick security check (Cloudflare Turnstile) on sign-in, sign-up and password reset keeps bots out.
+
 ### v1.6.0 — 29 Nov 2026: Developer page & feedback
 - New **Developer** page in More: the app is open source, with a link to the code.
 - Send feedback (bug, suggestion or other) from the app, once every 24 hours. The app version and a short device description (for example "Android · Chrome 131") are attached; your email address is not.

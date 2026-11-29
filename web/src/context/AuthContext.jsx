@@ -4,6 +4,7 @@ import { supabase, isConfigured } from '../lib/supabase.js';
 import { auth, profile } from '../api/index.js';
 import { setAuthExpiredHandler } from '../api/client.js';
 import { todayInTimeZone } from '../utils/dates.js';
+import { shouldAdoptDeviceTimeZone } from '../utils/authConfig.js';
 import { useNow } from '../hooks/useNow.js';
 
 export const DEFAULT_SETTINGS = {
@@ -41,7 +42,16 @@ export function AuthProvider({ children }) {
   const loadUser = useCallback(async () => {
     setLoadError(null);
     try {
-      const u = normalise(await auth.me());
+      let me = await auth.me();
+      // First Google sign-in: no timezone was sent, so adopt the device one once.
+      try {
+        const authUser = await auth.sessionUser();
+        const deviceTimeZone = auth.browserTimeZone();
+        if (shouldAdoptDeviceTimeZone({ authUser, profileTimeZone: me?.timezone, deviceTimeZone })) {
+          me = await profile.update({ timezone: deviceTimeZone });
+        }
+      } catch { /* keep the default; the user can change it in Profile */ }
+      const u = normalise(me);
       setUser(u);
       setStatus('signedIn');
       return u;
@@ -93,15 +103,15 @@ export function AuthProvider({ children }) {
     };
   }, [loadUser, navigate, signedOut]);
 
-  const login = useCallback(async (email, password) => {
-    const u = normalise(await auth.login(email, password));
+  const login = useCallback(async (email, password, captchaToken) => {
+    const u = normalise(await auth.login(email, password, captchaToken));
     setUser(u);
     setStatus('signedIn');
     return u;
   }, []);
 
-  const signup = useCallback(async (name, email, password) => {
-    const res = await auth.signup(name, email, password);
+  const signup = useCallback(async (name, email, password, captchaToken) => {
+    const res = await auth.signup(name, email, password, captchaToken);
     if (res?.needsConfirmation) return res;
     const u = normalise(res);
     setUser(u);

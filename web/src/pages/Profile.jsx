@@ -6,7 +6,8 @@ import { useTheme } from '../context/ThemeContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 import { usePrayers } from '../hooks/useLogs.js';
 import { useAsync } from '../hooks/useAsync.js';
-import { profile, friends as friendsApi } from '../api/index.js';
+import { profile, friends as friendsApi, auth } from '../api/index.js';
+import { canDisconnect, identityLabel, isGoogleAuthEnabled, parseOAuthError } from '../utils/authConfig.js';
 import { Card, Switch, Icon, Dialog } from '../components/ui/index.jsx';
 import { UsernameDialog } from '../components/ui/UsernameDialog.jsx';
 import { PageHead } from '../components/layout/AppShell.jsx';
@@ -151,6 +152,71 @@ function LocationCard() {
         <div className="tiny muted">Calculated on-device, works offline.</div>
         <Link to="/times" className="linkbtn small">Full timetable & location →</Link>
       </div>
+    </Card>
+  );
+}
+
+function SignInMethodsCard() {
+  const toast = useToast();
+  const ids = useAsync(() => auth.identities(), []);
+  const [busy, setBusy] = useState(null);
+  const [linkError] = useState(() => (
+    typeof window !== 'undefined' ? parseOAuthError(window.location.search, window.location.hash) : null
+  ));
+  const list = ids.data || [];
+  const hasGoogle = list.some((i) => i.provider === 'google');
+
+  const connect = async () => {
+    setBusy('connect');
+    try {
+      await auth.linkGoogle(); // navigates to Google, comes back to /profile
+    } catch (err) {
+      toast.show(err.message);
+      setBusy(null);
+    }
+  };
+
+  const disconnect = async (identity) => {
+    if (!canDisconnect(list)) return;
+    setBusy(identity.identity_id || identity.id);
+    try {
+      await auth.unlinkIdentity(identity);
+      await ids.reload({ silent: true });
+      toast.show(`${identityLabel(identity.provider)} disconnected`);
+    } catch (err) {
+      toast.show(err.message);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <Card title="Sign-in methods">
+      {linkError && <div className="notice notice--error" role="alert">{linkError}</div>}
+      {ids.loading && <div className="skeleton" style={{ height: 56 }} aria-hidden="true" />}
+      {ids.error && <div className="small muted">Could not load your sign-in methods.</div>}
+      {!ids.loading && !ids.error && (
+        <ul className="list" aria-label="Linked sign-in methods">
+          {list.map((i) => (
+            <li key={i.identity_id || i.id} className="list-row">
+              <div className="grow">
+                <div className="strong">{identityLabel(i.provider)}</div>
+              </div>
+              {canDisconnect(list) && (
+                <button type="button" className="btn btn--sm btn--ghost" disabled={busy != null} onClick={() => disconnect(i)}>
+                  Disconnect
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {isGoogleAuthEnabled() && !hasGoogle && !ids.loading && (
+        <button type="button" className="btn btn--block" disabled={busy != null} onClick={connect}>
+          {busy === 'connect' ? 'Opening Google…' : 'Connect Google'}
+        </button>
+      )}
+      <div className="tiny muted">You can remove a method only while another one is left, so you never lock yourself out.</div>
     </Card>
   );
 }
@@ -364,6 +430,7 @@ export default function Profile() {
           </Card>
         )}
 
+        <SignInMethodsCard />
         <AccountCard />
       </div>
 
