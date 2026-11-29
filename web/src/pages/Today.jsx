@@ -11,7 +11,9 @@ import { HadithCard } from '../components/ui/HadithCard.jsx';
 import { Card, Icon, Skeleton, ErrorState, AnnouncementCarousel } from '../components/ui/index.jsx';
 import { formatDay, dayOfYear } from '../utils/dates.js';
 import { PRAYERS, PRAYER_LABELS, DONE_STATUSES, NAFL_ITEMS, formatPoints, paraLabel } from '../utils/points.js';
-import { formatTime12, minutesUntil, getCurrentAndNextPrayer, formatLiveCountdown } from '../utils/prayerTimes.js';
+import { formatTime12, minutesUntil } from '../utils/prayerTimes.js';
+import { usePrayerStatus } from '../hooks/usePrayerStatus.js';
+import { PrayerStatusLine } from '../components/prayer/PrayerStatusLine.jsx';
 import RamadanToday from './RamadanToday.jsx';
 
 export default function Today() {
@@ -74,7 +76,7 @@ function NormalToday() {
   const [qazaUsed, setQazaUsed] = useState(false);
 
   const hasLocation = user?.settings?.lat != null && user?.settings?.lng != null;
-  const prayerInfo = useMemo(() => getCurrentAndNextPrayer(times, now), [times, now]);
+  const prayerStatus = usePrayerStatus(today, now);
 
   const doneToday = pr.entries.filter((e) => e.date === today && DONE_STATUSES.includes(e.status)).length;
   const next = useMemo(() => nextPrayer(times, now, timeZone), [times, now, timeZone]);
@@ -174,30 +176,12 @@ function NormalToday() {
             </div>
           )}
 
-          {prayerInfo && (
+          {prayerStatus.status && (
             <Card
               title="Now"
               aside={<Link to="/times" className="linkbtn small">Timetable →</Link>}
             >
-              <div className="row row--between" style={{ alignItems: 'baseline', gap: 12 }}>
-                <div>
-                  <span className="tiny muted uppercase" style={{ letterSpacing: '0.04em' }}>Current: </span>
-                  <span className="strong" style={{ fontSize: 16 }}>{prayerInfo.current.label}</span>
-                  {prayerInfo.current.time && (
-                    <span className="small muted"> ({formatTime12(prayerInfo.current.time)})</span>
-                  )}
-                </div>
-                <div style={{ textAlign: 'right' }}>
-                  <span className="tiny muted uppercase" style={{ letterSpacing: '0.04em' }}>Next: </span>
-                  <span className="strong accent-color" style={{ fontSize: 16 }}>{prayerInfo.next.label}</span>
-                  {prayerInfo.next.time && (
-                    <span className="small muted"> at {formatTime12(prayerInfo.next.time)}</span>
-                  )}
-                  <div className="small muted mt-2" style={{ fontVariantNumeric: 'tabular-nums' }}>
-                    in <span className="strong">{formatLiveCountdown(prayerInfo.next.diffMs)}</span>
-                  </div>
-                </div>
-              </div>
+              <PrayerStatusLine status={prayerStatus.status} timeZone={prayerStatus.timeZone} now={now} />
             </Card>
           )}
 

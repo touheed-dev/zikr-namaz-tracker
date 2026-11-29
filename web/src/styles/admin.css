@@ -1,3 +1,13 @@
+/* ------------------------------------------------------- prayer status */
+.prayer-status__warning { display: inline-flex; align-items: center; gap: 6px; color: var(--danger); }
+.status-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--danger); display: inline-block; flex: 0 0 auto; }
+@media (prefers-reduced-motion: no-preference) {
+  .status-dot { animation: status-pulse 2s ease-in-out infinite; }
+}
+@keyframes status-pulse { 50% { opacity: 0.45; } }
+.jamaat-row { display: grid; grid-template-columns: 5.5rem 1fr auto; align-items: center; gap: 10px; }
+.jamaat-row .input { min-height: 44px; }
+
 /* ------------------------------------------------- developer + admin pages */
 .attached { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 13px; }
 .attached dt { color: var(--muted); }

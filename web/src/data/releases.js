@@ -14,11 +14,31 @@
  *     - cta: { label: string, to: string }
  *     - icon: Icon name from Icon.jsx (e.g. 'clock', 'headphones', 'sparkle')
  *     - navDot?: Route string where a gold dot badge should appear (e.g. '/times', '/friends')
+ *     - days?: Whole number 1..365; how many days after the release date the card shows (default 14)
  *     - hideIf?: Boolean user settings key; hides the card once user.settings[hideIf] === true
  *       (e.g. 'showOnGlobal' hides "join the global leaderboard" for people who already joined)
  */
 
 export const RELEASES = [
+  {
+    version: '1.8.0',
+    date: '2026-11-29',
+    title: 'Jamaat times and live prayer status',
+    announcement: {
+      id: 'jamaat-times',
+      title: 'Set your masjid jamaat times',
+      body: 'Add your masjid’s jamaat times and see how long each prayer time has left.',
+      cta: { label: 'Set jamaat times', to: '/times' },
+      icon: 'clock',
+      navDot: '/times',
+      days: 30,
+    },
+    highlights: [
+      'Add your own masjid jamaat times on the Prayer times page',
+      'Today shows the current prayer, its time window and how long is left',
+      'A red dot and "15 min left" when a prayer time is about to end',
+    ],
+  },
   {
     version: '1.7.0',
     date: '2026-11-29',

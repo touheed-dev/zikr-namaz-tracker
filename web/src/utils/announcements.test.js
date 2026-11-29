@@ -13,6 +13,8 @@ import {
   setLastSeenVersion,
   getUnseenReleases,
   hasUnseenReleases,
+  announcementDays,
+  DEFAULT_ANNOUNCEMENT_DAYS,
   DISMISSED_ANNOUNCEMENTS_KEY,
   LEGACY_GLOBAL_KEY,
   LAST_SEEN_VERSION_KEY,
@@ -85,6 +87,30 @@ test('compareSemver ordering', () => {
   assert.equal(compareSemver('2.0.0', '1.9.9'), 1);
   assert.equal(compareSemver('1.10.0', '1.9.0'), 1);
   assert.equal(compareSemver('1.3.1', '1.3.0'), 1);
+});
+
+test('visibility rules: optional days per announcement', () => {
+  const long = { date: '2026-11-01', announcement: { id: 'long', title: 'Stays up', days: 30 } };
+  assert.equal(isAnnouncementVisible(long, { today: '2026-11-15', dismissedIds: [] }), true, 'day 14 of 30: visible');
+  assert.equal(isAnnouncementVisible(long, { today: '2026-11-30', dismissedIds: [] }), true, 'day 29 of 30: visible');
+  assert.equal(isAnnouncementVisible(long, { today: '2026-12-01', dismissedIds: [] }), false, 'day 30: gone');
+  const short = { date: '2026-11-01', announcement: { id: 'short', title: 'Brief', days: 3 } };
+  assert.equal(isAnnouncementVisible(short, { today: '2026-11-03', dismissedIds: [] }), true);
+  assert.equal(isAnnouncementVisible(short, { today: '2026-11-04', dismissedIds: [] }), false);
+  // default and invalid values fall back to 14
+  assert.equal(DEFAULT_ANNOUNCEMENT_DAYS, 14);
+  assert.equal(announcementDays({}), 14);
+  assert.equal(announcementDays({ days: 0 }), 14);
+  assert.equal(announcementDays({ days: -5 }), 14);
+  assert.equal(announcementDays({ days: 2.5 }), 14);
+  assert.equal(announcementDays({ days: '30' }), 14);
+  assert.equal(announcementDays({ days: 366 }), 14);
+  assert.equal(announcementDays({ days: 365 }), 365);
+  assert.equal(announcementDays(null), 14);
+  // every real announcement uses a valid value (or none)
+  for (const r of RELEASES.filter((x) => x.announcement && x.announcement.days !== undefined)) {
+    assert.equal(announcementDays(r.announcement), r.announcement.days, `${r.version} days is valid`);
+  }
 });
 
 test('visibility rules: 14-day window', () => {

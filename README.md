@@ -25,6 +25,11 @@
 
 ## What's new
 
+### v1.8.0 — 29 Nov 2026: Jamaat times & live prayer status
+- Add your own masjid jamaat times on the Prayer times page (only you can see them).
+- Today shows the current prayer, its time window and how long is left, plus the next prayer.
+- A red dot and "15 min left" when a prayer time is about to end.
+
 ### v1.7.0 — 29 Nov 2026: Sign in with Google
 - "Continue with Google" on the sign-in and sign-up pages.
 - Profile → Sign-in methods: see how you sign in and connect Google to your existing account.
