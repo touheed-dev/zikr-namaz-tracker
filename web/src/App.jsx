@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect } from 'react';
 import { Route, Routes, useLocation } from 'react-router-dom';
 import { ProtectedLayout, PublicOnlyLayout } from './components/layout/AppShell.jsx';
 import { LoadingBlocks } from './components/ui/index.jsx';
-import { Login, Signup, ForgotPassword, ResetPassword, NotFound } from './pages/Auth.jsx';
+import { Login, Signup, ForgotPassword, ResetPassword, AuthCallback, NotFound } from './pages/Auth.jsx';
 import Today from './pages/Today.jsx';
 
 // Less-used screens are split out so Today loads fast.
@@ -27,7 +27,7 @@ const TITLES = {
   '/friends': 'Friends', '/challenges': 'Challenges', '/challenges/personal': 'Personal challenges',
   '/badges': 'Badges', '/report': 'Weekly report', '/profile': 'Profile', '/ramadan/map': 'Ramadan map',
   '/times': 'Prayer times', '/more': 'More', '/whats-new': "What's new", '/developer': 'Developer',
-  '/login': 'Sign in', '/signup': 'Sign up', '/forgot-password': 'Forgot password', '/reset-password': 'Reset password',
+  '/login': 'Sign in', '/signup': 'Sign up', '/auth/callback': 'Signing in', '/forgot-password': 'Forgot password', '/reset-password': 'Reset password',
 };
 
 function RouteEffects() {
@@ -50,6 +50,8 @@ export default function App() {
             <Route path="/signup" element={<Signup />} />
             <Route path="/forgot-password" element={<ForgotPassword />} />
             <Route path="/reset-password" element={<ResetPassword />} />
+            {/* signed in -> PublicOnlyLayout continues to Today */}
+            <Route path="/auth/callback" element={<AuthCallback />} />
           </Route>
           <Route element={<ProtectedLayout />}>
             <Route index element={<Today />} />

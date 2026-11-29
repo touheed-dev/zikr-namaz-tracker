@@ -101,6 +101,12 @@ test('Supabase REST, realtime and Edge Functions are reachable; Vercel Analytics
   assert.ok(vercel.rewrites[0].source.includes('_vercel/'), '/_vercel/* is never rewritten to index.html');
 });
 
+test('Cloudflare Turnstile is the only third-party script and frame', () => {
+  const scriptSrc = directives['script-src'] || [];
+  assert.deepEqual(scriptSrc, ["'self'", 'https://challenges.cloudflare.com']);
+  assert.deepEqual(directives['frame-src'], ['https://challenges.cloudflare.com']);
+});
+
 test('security headers are present', () => {
   assert.equal(header('X-Content-Type-Options'), 'nosniff');
   assert.equal(header('X-Frame-Options'), 'DENY');

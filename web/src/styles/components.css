@@ -217,6 +217,11 @@
 .input[aria-invalid='true'] { border-color: var(--danger); }
 .field__error { font-size: 13px; color: var(--danger); }
 .textarea { min-height: 140px; resize: vertical; line-height: 1.5; font: inherit; }
+/* Google-style sign-in button: white surface, dark text (readable on every palette) */
+.btn--google { display: inline-flex; align-items: center; justify-content: center; gap: 10px; background: #FFFFFF; color: #1F1F1F; border-color: #747775; font-weight: 600; }
+.btn--google:hover:not(:disabled) { background: #F2F2F2; }
+.divider-text { display: flex; align-items: center; gap: 10px; }
+.divider-text::before, .divider-text::after { content: ''; flex: 1; border-top: 1px solid var(--line); }
 .field__counter { font-size: 12px; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
 .field__counter[data-state='bad'] { color: var(--danger); }
 
