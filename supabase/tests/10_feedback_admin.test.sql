@@ -101,12 +101,15 @@ reset role;
 insert into app_private.admins (user_id) values (:'own');
 insert into public.prayer_logs (user_id, log_date, prayer, status, eligible, points)
 values (:'fa', '2026-11-30', 'fajr', 'jamaat', true, 10), (:'fb', '2026-11-29', 'dhuhr', 'alone', true, 4);
+-- count users as the table owner: as an authenticated user RLS shows only your own profile
+select count(*)::int as user_total from profiles \gset
 
 select tests.login(:'own');
 set local role authenticated;
 select tests.eq(am_i_admin(), true, 'am_i_admin true for an admin');
 select admin_stats(7) as st \gset
-select tests.eq((:'st'::jsonb -> 'totals' ->> 'users')::int, (select count(*) from profiles)::int, 'stats: user total');
+select tests.eq((:'st'::jsonb -> 'totals' ->> 'users')::int, :'user_total'::int, 'stats: user total');
+select tests.eq(:'user_total'::int, 3, 'stats: test created three users');
 select tests.eq((:'st'::jsonb -> 'totals' ->> 'feedbackTotal')::int, 3, 'stats: feedback total');
 select tests.eq((:'st'::jsonb -> 'totals' ->> 'feedbackNew')::int, 3, 'stats: feedback new');
 select tests.eq(jsonb_array_length(:'st'::jsonb -> 'series'), 7, 'stats: one entry per day');
