@@ -103,18 +103,20 @@ insert into public.prayer_logs (user_id, log_date, prayer, status, eligible, poi
 values (:'fa', '2026-11-30', 'fajr', 'jamaat', true, 10), (:'fb', '2026-11-29', 'dhuhr', 'alone', true, 4);
 -- count users as the table owner: as an authenticated user RLS shows only your own profile
 select count(*)::int as user_total from profiles \gset
+-- seed demo logs use the real current_date, so count the expected value instead of hard-coding it
+select count(*)::int as logs_today from prayer_logs where log_date = '2026-11-30' and status is not null \gset
 
 select tests.login(:'own');
 set local role authenticated;
 select tests.eq(am_i_admin(), true, 'am_i_admin true for an admin');
 select admin_stats(7) as st \gset
 select tests.eq((:'st'::jsonb -> 'totals' ->> 'users')::int, :'user_total'::int, 'stats: user total');
-select tests.eq(:'user_total'::int, 3, 'stats: test created three users');
+select tests.ok(:'user_total'::int >= 3, 'stats: includes the three test users (seed users may exist too)');
 select tests.eq((:'st'::jsonb -> 'totals' ->> 'feedbackTotal')::int, 3, 'stats: feedback total');
 select tests.eq((:'st'::jsonb -> 'totals' ->> 'feedbackNew')::int, 3, 'stats: feedback new');
 select tests.eq(jsonb_array_length(:'st'::jsonb -> 'series'), 7, 'stats: one entry per day');
 select tests.eq((:'st'::jsonb -> 'series' -> 6 ->> 'date'), '2026-11-30', 'stats: last entry is today (UTC)');
-select tests.eq((:'st'::jsonb -> 'series' -> 6 ->> 'prayerLogs')::int, 1, 'stats: prayer logs per day');
+select tests.eq((:'st'::jsonb -> 'series' -> 6 ->> 'prayerLogs')::int, :'logs_today'::int, 'stats: prayer logs per day');
 select tests.ok(:'st'::text not like '%@test.dev%', 'stats contain no email');
 select tests.ok(:'st'::text not like '%farah_f%' and :'st'::text not like '%Farah%', 'stats contain no usernames or names');
 select tests.ok(:'st'::text !~ '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}', 'stats contain no ids');
