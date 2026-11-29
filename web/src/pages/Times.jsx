@@ -9,10 +9,8 @@ import {
   calculatePrayerTimes,
   searchCities,
   getCurrentLocation,
-  getCurrentAndNextPrayer,
   formatTime12,
   formatTimeCompact,
-  formatLiveCountdown,
   setCachedPrayerConfig,
   getPrayerConfig,
   CALCULATION_METHODS,
@@ -21,6 +19,70 @@ import {
   ISHA_ENDS,
   DEFAULT_COORDINATES,
 } from '../utils/prayerTimes.js';
+import { JAMAAT_PRAYERS, PRAYER_NAMES, formatJamaat, withJamaat } from '../utils/prayerStatus.js';
+import { usePrayerStatus } from '../hooks/usePrayerStatus.js';
+import { PrayerStatusLine } from '../components/prayer/PrayerStatusLine.jsx';
+
+/** "My masjid jamaat times": one time input per prayer, optional, with Clear. */
+function JamaatCard({ jamaat }) {
+  const { saveSettings } = useAuth();
+  const toast = useToast();
+  const [saving, setSaving] = useState(null);
+
+  const save = async (id, value) => {
+    let next;
+    try {
+      next = withJamaat(jamaat, id, value);
+    } catch (err) {
+      toast.show(err.message);
+      return;
+    }
+    if ((jamaat?.[id] || null) === next[id]) return;
+    setSaving(id);
+    try {
+      await saveSettings({ jamaat: next });
+    } catch (err) {
+      if (!err.auth) toast.show(`Could not save: ${err.message}`);
+    } finally {
+      setSaving(null);
+    }
+  };
+
+  return (
+    <Card title="My masjid jamaat times" aside="Optional">
+      <div className="stack stack--sm">
+        {JAMAAT_PRAYERS.map((id) => {
+          const value = jamaat?.[id] || '';
+          return (
+            <div key={id} className="jamaat-row">
+              <label className="field__label" htmlFor={`jamaat-${id}`}>{PRAYER_NAMES[id]}</label>
+              <input
+                id={`jamaat-${id}`}
+                type="time"
+                className="input"
+                defaultValue={value}
+                key={value}
+                disabled={saving === id}
+                onBlur={(e) => save(id, e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
+              />
+              <button
+                type="button"
+                className="btn btn--sm btn--ghost"
+                disabled={!value || saving === id}
+                onClick={() => save(id, null)}
+                aria-label={`Clear ${PRAYER_NAMES[id]} jamaat time`}
+              >
+                Clear
+              </button>
+            </div>
+          );
+        })}
+        <div className="tiny muted">Shown next to the prayer times here and on Today. Only you can see them.</div>
+      </div>
+    </Card>
+  );
+}
 
 export default function Times() {
   const { user, saveSettings } = useAuth();
@@ -134,10 +196,8 @@ export default function Times() {
     });
   }, [today, lat, lng, method, madhab, highLat, ishaEnd, user?.timezone]);
 
-  // Current & next prayer info
-  const prayerInfo = useMemo(() => {
-    return getCurrentAndNextPrayer(todayTimes, now);
-  }, [todayTimes, now]);
+  // Live status (current window, minutes left, next) incl. jamaat times
+  const { status, jamaat } = usePrayerStatus(today, now);
 
   // Next 7 days timetable
   const weekTimetable = useMemo(() => {
@@ -159,7 +219,6 @@ export default function Times() {
     return list;
   }, [today, lat, lng, method, madhab, highLat, ishaEnd, user?.timezone]);
 
-  const liveCountdown = prayerInfo ? formatLiveCountdown(prayerInfo.next.diffMs) : '';
 
   return (
     <>
@@ -207,22 +266,9 @@ export default function Times() {
             title="Today's timetable"
             aside={formatDay(today)}
           >
-            {prayerInfo && (
+            {status && (
               <div className="card card--deep mb-12" style={{ padding: '12px 14px' }}>
-                <div className="row row--between" style={{ gap: 8 }}>
-                  <div>
-                    <span className="tiny muted uppercase">Current:</span>{' '}
-                    <span className="strong">{prayerInfo.current.label}</span>
-                  </div>
-                  <div>
-                    <span className="tiny muted uppercase">Next:</span>{' '}
-                    <span className="strong accent-color">{prayerInfo.next.label}</span>
-                    <span className="muted"> in </span>
-                    <span className="strong" style={{ fontVariantNumeric: 'tabular-nums' }}>
-                      {liveCountdown}
-                    </span>
-                  </div>
-                </div>
+                <PrayerStatusLine status={status} timeZone={user?.timezone} now={now} />
               </div>
             )}
 
@@ -235,8 +281,9 @@ export default function Times() {
                 { id: 'maghrib', label: 'Maghrib', time: todayTimes.maghrib },
                 { id: 'isha', label: 'Isha', time: todayTimes.isha },
               ].map((item) => {
-                const isCurrent = prayerInfo?.current.id === item.id;
-                const isNext = prayerInfo?.next.id === item.id;
+                const isCurrent = status?.current?.id === item.id;
+                const isNext = !isCurrent && status?.next?.id === item.id;
+                const jamaatTime = formatJamaat(jamaat?.[item.id]);
                 return (
                   <div
                     key={item.id}
@@ -250,6 +297,7 @@ export default function Times() {
                     <div className="today-prayer-item__time">
                       {formatTime12(item.time)}
                     </div>
+                    {jamaatTime && <div className="tiny muted">Jamaat {jamaatTime}</div>}
                   </div>
                 );
               })}
@@ -302,8 +350,10 @@ export default function Times() {
           </Card>
         </div>
 
-        {/* Right Column: Location & Calculation Settings */}
+        {/* Right Column: Jamaat times, Location & Calculation Settings */}
         <div className="layout-2col__right">
+          <JamaatCard jamaat={jamaat} />
+
           {/* Location Card */}
           <Card title="Location" aside="Privacy-friendly ~1km">
             <div className="stack stack--sm">

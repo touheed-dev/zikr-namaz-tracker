@@ -66,9 +66,18 @@ export function dismissGlobalAnnouncement() {
   dismissAnnouncement('global-leaderboard');
 }
 
+export const DEFAULT_ANNOUNCEMENT_DAYS = 14;
+
+/** How many days a card stays up: `days` (whole number 1..365) or the default 14. */
+export function announcementDays(ann) {
+  const d = ann?.days;
+  return Number.isInteger(d) && d >= 1 && d <= 365 ? d : DEFAULT_ANNOUNCEMENT_DAYS;
+}
+
 /**
  * Check if a single announcement is visible.
- * - Must be within 14 days of release date relative to user_today (age >= 0 && age < 14)
+ * - Must be within `days` (default 14) of the release date relative to user_today
+ *   (age >= 0 && age < days)
  * - Must not be dismissed
  * - Must not be hidden by hideIf: hideIf names a boolean setting; the card is hidden
  *   once the user has turned it ON (e.g. hideIf: 'showOnGlobal' hides the "join the
@@ -87,7 +96,7 @@ export function isAnnouncementVisible(releaseOrAnn, { today, user, dismissedIds 
 
   if (date && today) {
     const age = daysBetween(date, today);
-    if (age < 0 || age >= 14) return false;
+    if (age < 0 || age >= announcementDays(ann)) return false;
   }
 
   const dismissed = dismissedIds !== undefined ? dismissedIds : getDismissedAnnouncementIds();

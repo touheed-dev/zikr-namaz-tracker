@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.8.0] - 2026-11-29
+
+### Added
+- **Jamaat times**: settings key `jamaat` = `{ fajr, dhuhr, asr, maghrib, isha }`, each `"HH:MM"` (24 h) or `null`. Migration `20261129000006_jamaat_times.sql` recreates `update_settings` from its latest definition (`20261129000003`) with a validated `jamaat` branch (`app_private.valid_jamaat_patch`: only those 5 keys, `^([01]\d|2[0-3]):[0-5]\d$` or null); a patch is merged into the stored object, `null` clears one prayer. Exported with the rest of the settings by `export_my_data`. Times page: "My masjid jamaat times" card (time input + Clear per prayer); jamaat shown under each prayer in today's grid and on the Today "Now" card.
+- **Prayer status** `web/src/utils/prayerStatus.js` → `getPrayerStatus(now, times, config)` (pure; reusable by the v2.0 Android notification): `{ current: { id, name, start, end, jamaat }, minutesLeft, warning (0 < minutesLeft ≤ 15), next: { id, name, start, jamaat }, isForbiddenTime }`. Fajr ends at sunrise, Dhuhr at Asr, Asr at Maghrib, Maghrib at Isha, Isha at the next Fajr or Islamic midnight (`ishaEnd`); no current fard between sunrise and Dhuhr; the first 15 min after sunrise are flagged. Uses yesterday's and tomorrow's times for the night. `usePrayerStatus` hook and `PrayerStatusLine` component ("Dhuhr · 12:25 – 4:24 pm · 1h 10m left", red dot **and** "15 min left" text when warning; no sounds or notifications) on Today and Times.
+- **Announcements**: optional `days` (whole number 1–365, default 14) per announcement (`announcementDays`); the 1.8.0 card uses 30.
+
+### Migrations
+- `20261129000006_jamaat_times.sql`
+
 ## [1.7.0] - 2026-11-29
 
 ### Added
